@@ -9,6 +9,7 @@ internal sealed partial class TrayContext : ApplicationContext
     private KotodamaSettings _settings;
     private readonly ILogger _logger;
     private readonly SynchronizationContext _ui;
+    private readonly bool _skipStartupUpdate;
     private CancellationTokenSource? _stop;
     private Task? _server;
     private bool _closing;
@@ -16,10 +17,11 @@ internal sealed partial class TrayContext : ApplicationContext
     private bool _started;
     internal int ExitCode { get; private set; }
 
-    internal TrayContext(KotodamaSettings settings, ILogger logger)
+    internal TrayContext(KotodamaSettings settings, ILogger logger, bool skipStartupUpdate)
     {
         _settings = settings;
         _logger = logger;
+        _skipStartupUpdate = skipStartupUpdate;
         _ui = SynchronizationContext.Current!;
         InitializeComponent();
     }
@@ -35,6 +37,31 @@ internal sealed partial class TrayContext : ApplicationContext
         if (_started) return;
         _started = true;
         StartServer();
+        if (_settings.AutoUpdate && !_skipStartupUpdate) _ = CheckForUpdatesAsync();
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        try
+        {
+            var installer = await StartupUpdate.DownloadAsync(_logger, CancellationToken.None);
+            if (installer is null || _closing) return;
+            _closing = true;
+            _menu.Enabled = false;
+            await StopServerAsync();
+            StartupUpdate.LaunchInstaller(installer, _settings.LogDirectory);
+            ExitThread();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "[Update] Automatic update failed.");
+            if (_closing)
+            {
+                _closing = false;
+                _menu.Enabled = true;
+                if (_server is null) StartServer();
+            }
+        }
     }
 
     private void StartServer()
@@ -96,7 +123,25 @@ internal sealed partial class TrayContext : ApplicationContext
     }
 
     private void LogsClicked(object? sender, EventArgs e) => OpenPath(_settings.LogDirectory);
-    private void ConfigClicked(object? sender, EventArgs e) => OpenPath(KotodamaSettings.ConfigurationPath);
+    private void ConfigClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            using var dialog = new SettingsForm(KotodamaSettings.Load(KotodamaSettings.ConfigurationPath)) { Icon = _applicationIcon };
+            dialog.ShowDialog();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "[Tray] Could not open settings.");
+            MessageBox.Show(TrayText.Get("UnexpectedError"), "Kotodama", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void AboutClicked(object? sender, EventArgs e)
+    {
+        using var dialog = new AboutForm(_applicationIcon);
+        dialog.ShowDialog();
+    }
 
     private void OpenPath(string path)
     {
@@ -131,6 +176,7 @@ internal sealed partial class TrayContext : ApplicationContext
         {
             _icon.Visible = false;
             _components?.Dispose();
+            _applicationIcon?.Dispose();
             _stop?.Dispose();
             _stopSignal.Dispose();
         }

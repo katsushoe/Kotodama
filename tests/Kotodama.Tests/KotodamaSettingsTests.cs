@@ -8,6 +8,21 @@ public sealed class KotodamaSettingsTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"kotodama-settings-{Guid.NewGuid():N}");
 
+    [Theory]
+    [InlineData("{}", true)]
+    [InlineData("{\"autoUpdate\":false}", false)]
+    [InlineData("{\"autoUpdate\":true}", true)]
+    public void Load_WhenAutoUpdateIsConfigured_UsesConfiguredOrDefaultValue(string json, bool expected)
+    {
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "kotodama.json");
+        File.WriteAllText(path, json);
+
+        var settings = KotodamaSettings.Load(path);
+
+        settings.AutoUpdate.Should().Be(expected);
+    }
+
     [Fact]
     public void Load_WhenConfigured_ResolvesPathsAndUsesJsonValues()
     {

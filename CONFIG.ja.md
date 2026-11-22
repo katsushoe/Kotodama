@@ -15,8 +15,11 @@ MSIは設定ファイルの初期版をインストールします。アップ�
 | `transport` | 文字列 | `http` | `http`固定。stdioは0.18.0で廃止済み |
 | `httpUrl` | 文字列 | `http://127.0.0.1:39280` | loopback上のHTTP／HTTPS待受URL。path等は指定不可 |
 | `httpToken` | 文字列またはnull | `null` | 設定した場合はMCP要求にBearer認証を必須化 |
+| `autoUpdate` | 真偽値 | `true` | トレイ起動時にGitHub Releasesから新しいMSIを確認し、検証後に適用する |
 
 相対パスは設定ファイルのあるディレクトリを基準に解決します。待受URLのMCP endpointは `httpUrl` に `/mcp` を加えたものです。認証の有無にかかわらずloopback以外には公開できません。tokenはログへ出力しません。tokenを設定する場合、設定ファイルを信頼できる管理者だけが読めるようにしてください。
+
+通知領域のKotodamaアイコンを右クリックし「設定」を選ぶと、設定画面で各項目を編集できます。保存後、トレイメニューの「再起動」で変更を反映します。更新処理の設計と制約は[ADR-0003](docs/decisions/ADR-0003-startup-update.ja.md)を参照してください。
 
 ## CLI
 
