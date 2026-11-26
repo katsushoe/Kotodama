@@ -13,6 +13,8 @@ internal sealed partial class TrayContext : ApplicationContext
     private CancellationTokenSource? _stop;
     private Task? _server;
     private bool _closing;
+    private bool _changingServer;
+    private string _serverStatus = "Starting";
     private readonly EventWaitHandle _stopSignal = new(false, EventResetMode.AutoReset, @"Local\Kotodama.Tray.Stop");
     private bool _started;
     internal int ExitCode { get; private set; }
@@ -66,6 +68,8 @@ internal sealed partial class TrayContext : ApplicationContext
 
     private void StartServer()
     {
+        if (_closing || _server is { IsCompleted: false }) return;
+        _stop?.Dispose();
         _stop = new CancellationTokenSource();
         var token = _stop.Token;
         SetStatus("Starting");
@@ -74,19 +78,27 @@ internal sealed partial class TrayContext : ApplicationContext
             try
             {
                 await KotodamaApplication.RunHttpAsync([], _settings, token,
-                    () => _ui.Post(_ => { if (!_closing) SetStatus("Running"); }, null));
-                _ui.Post(_ => { if (!_closing) SetStatus("Stopped"); }, null);
+                    () => PostStatus("Running"));
+                PostStatus("Stopped");
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 _logger.LogInformation("[Tray] Host stopped.");
+                PostStatus("Stopped");
             }
             catch (Exception exception)
             {
                 _logger.LogError(exception, "[Tray] HTTP host failed.");
-                _ui.Post(_ => { if (!_closing) { ExitCode = 1; SetStatus("Failed"); } }, null);
+                PostStatus("Failed");
             }
         });
+
+        void PostStatus(string resource) => _ui.Post(_ =>
+        {
+            if (_closing || _stop?.Token != token || token.IsCancellationRequested) return;
+            if (resource == "Failed") ExitCode = 1;
+            SetStatus(resource);
+        }, null);
     }
 
     private async Task StopServerAsync()
@@ -96,11 +108,55 @@ internal sealed partial class TrayContext : ApplicationContext
         _stop?.Dispose();
         _stop = null;
         _server = null;
+        SetStatus("Stopped");
+    }
+
+    private void StartClicked(object? sender, EventArgs e)
+    {
+        if (!_start.Enabled) return;
+        try
+        {
+            _settings = KotodamaSettings.Load(KotodamaSettings.ConfigurationPath);
+            ExitCode = 0;
+            StartServer();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "[Tray] Start failed.");
+            ExitCode = 1;
+            SetStatus("Failed");
+        }
+    }
+
+    private async void StopClicked(object? sender, EventArgs e)
+    {
+        if (!_stopServer.Enabled) return;
+        _changingServer = true;
+        _exit.Enabled = false;
+        SetStatus("Stopping");
+        try
+        {
+            await StopServerAsync();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "[Tray] Stop failed.");
+            ExitCode = 1;
+            SetStatus("Failed");
+        }
+        finally
+        {
+            _changingServer = false;
+            _exit.Enabled = true;
+            UpdateServerCommands();
+        }
     }
 
     private async void RestartClicked(object? sender, EventArgs e)
     {
-        _restart.Enabled = false;
+        if (!_restart.Enabled) return;
+        _changingServer = true;
+        SetStatus("Stopping");
         _exit.Enabled = false;
         try
         {
@@ -117,7 +173,8 @@ internal sealed partial class TrayContext : ApplicationContext
         }
         finally
         {
-            _restart.Enabled = true;
+            _changingServer = false;
+            UpdateServerCommands();
             _exit.Enabled = true;
         }
     }
@@ -166,8 +223,22 @@ internal sealed partial class TrayContext : ApplicationContext
 
     private void SetStatus(string resource)
     {
-        _status.Text = TrayText.Get(resource);
-        _icon.Text = _status.Text;
+        _serverStatus = resource;
+        var running = resource == "Running";
+        _status.Text = string.Format(TrayText.Get("ServerStatus"), running ? "ON" : "OFF");
+        _status.Image = running ? _runningLed : _stoppedLed;
+        _status.ToolTipText = TrayText.Get(resource);
+        _icon.Text = TrayText.Get(resource);
+        UpdateServerCommands();
+    }
+
+    private void UpdateServerCommands()
+    {
+        var active = _serverStatus == "Running";
+        var available = !_closing && !_changingServer && _serverStatus is not ("Starting" or "Stopping");
+        _start.Enabled = available && !active;
+        _stopServer.Enabled = available && active;
+        _restart.Enabled = available;
     }
 
     protected override void Dispose(bool disposing)
@@ -177,6 +248,8 @@ internal sealed partial class TrayContext : ApplicationContext
             _icon.Visible = false;
             _components?.Dispose();
             _applicationIcon?.Dispose();
+            _runningLed?.Dispose();
+            _stoppedLed?.Dispose();
             _stop?.Dispose();
             _stopSignal.Dispose();
         }

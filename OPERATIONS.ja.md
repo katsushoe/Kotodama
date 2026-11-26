@@ -18,7 +18,7 @@ Claude Codeでは`~/.claude/settings.json`の`UserPromptSubmit`に`--integration
 
 Codexでは`~/.codex/hooks.json`の`UserPromptSubmit`と`Stop`に`--integration-id kotodama`を含むHookがあることを確認します。初回の信頼確認で内容を確認して許可してください。`kotodama unconfigure codex`はKotodama固有HookとMCP接続だけを削除します。
 
-MSI版のStreamable HTTP接続先は`http://127.0.0.1:39280/mcp`です。ユーザー権限のトレイアプリ`Kotodama.Tray.exe`としてログイン時に起動します。状態確認・設定とログの表示・再起動・終了はトレイから行います。ログイン前とログアウト後は稼働しません。`C:\Kotodama\config\kotodama.json`に`httpToken`を設定するとBearer認証が必須です。認証の有無にかかわらずloopback以外へ転送・公開しないでください。
+MSI版のStreamable HTTP接続先は`http://127.0.0.1:39280/mcp`です。ユーザー権限のトレイアプリ`Kotodama.Tray.exe`としてログイン時に起動します。状態確認・設定とログの表示・再起動・終了はトレイから行います。Serverメニューの「状態」は稼働中に緑のLED（ON）、停止中にダークグレーのLED（OFF）を表示します。「起動」は稼働中、「終了」は停止中にグレーアウトします。Serverの「終了」はHTTPサーバーだけを停止し、トレイは残ります。トレイ全体を閉じる場合は最上位の「終了」を選択します。ログイン前とログアウト後は稼働しません。`C:\Kotodama\config\kotodama.json`に`httpToken`を設定するとBearer認証が必須です。認証の有無にかかわらずloopback以外へ転送・公開しないでください。
 
 ## dream運用
 

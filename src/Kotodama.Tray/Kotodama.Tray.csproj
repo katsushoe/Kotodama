@@ -9,6 +9,7 @@
     <Company>Akatsukisoft</Company>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Kotodama.Tray.Tests" />
     <ProjectReference Include="../Kotodama/Kotodama.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="Kotodama.Tray.Icon" />

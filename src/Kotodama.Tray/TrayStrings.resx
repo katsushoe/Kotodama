@@ -7,6 +7,11 @@
   <data name="Starting" xml:space="preserve"><value>Kotodama: 起動中</value></data>
   <data name="Running" xml:space="preserve"><value>Kotodama: 稼働中</value></data>
   <data name="Stopped" xml:space="preserve"><value>Kotodama: 停止</value></data>
+  <data name="Stopping" xml:space="preserve"><value>Kotodama: 停止中</value></data>
+  <data name="Server" xml:space="preserve"><value>Server</value></data>
+  <data name="ServerStatus" xml:space="preserve"><value>状態: {0}</value></data>
+  <data name="StartServer" xml:space="preserve"><value>起動</value></data>
+  <data name="StopServer" xml:space="preserve"><value>終了</value></data>
   <data name="Failed" xml:space="preserve"><value>Kotodama: 起動失敗（ログを確認）</value></data>
   <data name="Restart" xml:space="preserve"><value>再起動</value></data>
   <data name="Logs" xml:space="preserve"><value>ログフォルダーを開く</value></data>
