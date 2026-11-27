@@ -3,180 +3,161 @@ using Microsoft.Extensions.Logging;
 
 namespace Kotodama.Tray;
 
-/// <summary>ユーザーセッション内でHTTPホストと通知領域アイコンを管理します。</summary>
+/// <summary>通知領域から、同梱のHTTPサーバープロセスを管理します。</summary>
 internal sealed partial class TrayContext : ApplicationContext
 {
-    private KotodamaSettings _settings;
+    private readonly KotodamaSettings _settings;
     private readonly ILogger _logger;
-    private readonly SynchronizationContext _ui;
     private readonly bool _skipStartupUpdate;
-    private CancellationTokenSource? _stop;
-    private Task? _server;
+    private readonly ServerController _controller;
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly EventWaitHandle _stopSignal = new(false, EventResetMode.AutoReset, @"Local\Kotodama.Tray.Stop");
+    private ServerStatus _serverStatus = new(ServerState.Unknown);
     private bool _closing;
     private bool _changingServer;
-    private string _serverStatus = "Starting";
-    private readonly EventWaitHandle _stopSignal = new(false, EventResetMode.AutoReset, @"Local\Kotodama.Tray.Stop");
+    private bool _refreshing;
     private bool _started;
+    private bool _shutdownRequested;
+    private bool _disposed;
     internal int ExitCode { get; private set; }
 
-    internal TrayContext(KotodamaSettings settings, ILogger logger, bool skipStartupUpdate)
+    internal TrayContext(KotodamaSettings settings, ILogger logger, bool skipStartupUpdate,
+        ServerController? controller = null)
     {
         _settings = settings;
         _logger = logger;
         _skipStartupUpdate = skipStartupUpdate;
-        _ui = SynchronizationContext.Current!;
+        _controller = controller ?? new ServerController(Path.Combine(AppContext.BaseDirectory, "Kotodama.exe"),
+            KotodamaSettings.ConfigurationPath, logger);
         InitializeComponent();
     }
 
-    private void StartupTick(object? sender, EventArgs e)
+    private async void StartupTick(object? sender, EventArgs e)
     {
-        if (_stopSignal.WaitOne(0))
+        if (_stopSignal.WaitOne(0)) _shutdownRequested = true;
+        if (_shutdownRequested)
         {
-            _startup.Stop();
-            ExitClicked(sender, e);
+            if (!_changingServer && !_closing)
+            {
+                _startup.Stop();
+                ExitClicked(sender, e);
+            }
             return;
         }
         if (_started) return;
         _started = true;
-        StartServer();
-        if (_settings.AutoUpdate && !_skipStartupUpdate) _ = CheckForUpdatesAsync();
+        await OperateAsync(start: true, notify: false);
+        if (_settings.AutoUpdate && !_skipStartupUpdate && !_closing) _ = CheckForUpdatesAsync();
     }
 
     private async Task CheckForUpdatesAsync()
     {
         try
         {
-            var installer = await StartupUpdate.DownloadAsync(_logger, CancellationToken.None);
-            if (installer is null || _closing) return;
+            var installer = await StartupUpdate.DownloadAsync(_logger, _lifetime.Token);
+            if (installer is null || _closing || _changingServer) return;
             _closing = true;
             _menu.Enabled = false;
-            await StopServerAsync();
+            if ((await _controller.StopAsync(_lifetime.Token)).State != ServerState.Stopped)
+                throw new InvalidOperationException("The HTTP server could not be stopped for update.");
             StartupUpdate.LaunchInstaller(installer, _settings.LogDirectory);
             ExitThread();
         }
+        catch (OperationCanceledException) when (_closing) { }
         catch (Exception exception)
         {
             _logger.LogWarning(exception, "[Update] Automatic update failed.");
-            if (_closing)
-            {
-                _closing = false;
-                _menu.Enabled = true;
-                if (_server is null) StartServer();
-            }
+            if (!_closing) return;
+            _closing = false;
+            _menu.Enabled = true;
+            await OperateAsync(start: true, notify: false);
         }
     }
 
-    private void StartServer()
-    {
-        if (_closing || _server is { IsCompleted: false }) return;
-        _stop?.Dispose();
-        _stop = new CancellationTokenSource();
-        var token = _stop.Token;
-        SetStatus("Starting");
-        _server = Task.Run(async () =>
-        {
-            try
-            {
-                await KotodamaApplication.RunHttpAsync([], _settings, token,
-                    () => PostStatus("Running"));
-                PostStatus("Stopped");
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                _logger.LogInformation("[Tray] Host stopped.");
-                PostStatus("Stopped");
-            }
-            catch (Exception exception)
-            {
-                _logger.LogError(exception, "[Tray] HTTP host failed.");
-                PostStatus("Failed");
-            }
-        });
-
-        void PostStatus(string resource) => _ui.Post(_ =>
-        {
-            if (_closing || _stop?.Token != token || token.IsCancellationRequested) return;
-            if (resource == "Failed") ExitCode = 1;
-            SetStatus(resource);
-        }, null);
-    }
-
-    private async Task StopServerAsync()
-    {
-        if (_stop is not null) await _stop.CancelAsync();
-        if (_server is not null) await _server;
-        _stop?.Dispose();
-        _stop = null;
-        _server = null;
-        SetStatus("Stopped");
-    }
-
-    private void StartClicked(object? sender, EventArgs e)
-    {
-        if (!_start.Enabled) return;
-        try
-        {
-            _settings = KotodamaSettings.Load(KotodamaSettings.ConfigurationPath);
-            ExitCode = 0;
-            StartServer();
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "[Tray] Start failed.");
-            ExitCode = 1;
-            SetStatus("Failed");
-        }
-    }
+    private async void ServerMenuOpened(object? sender, EventArgs e) => await RefreshStatusAsync(notify: false);
+    private async void CheckClicked(object? sender, EventArgs e) => await RefreshStatusAsync(notify: true);
+    private async void StartClicked(object? sender, EventArgs e) => await OperateAsync(start: true);
 
     private async void StopClicked(object? sender, EventArgs e)
     {
-        if (!_stopServer.Enabled) return;
-        _changingServer = true;
-        _exit.Enabled = false;
-        SetStatus("Stopping");
+        if (!_stopServer.Enabled || !ConfirmStop()) return;
+        await OperateAsync(start: false);
+    }
+
+    private bool ConfirmStop() => MessageBox.Show(TrayText.Get("StopConfirmation"), "Kotodama",
+        MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+    private async Task RefreshStatusAsync(bool notify)
+    {
+        if (_closing || _changingServer || _refreshing) return;
+        _refreshing = true;
+        UpdateServerCommands();
         try
         {
-            await StopServerAsync();
+            var status = await _controller.GetStatusAsync(_lifetime.Token);
+            if (_closing || _changingServer) return;
+            SetStatus(status);
+            if (notify) Notify(StatusText(status), status.State == ServerState.Running);
         }
+        catch (OperationCanceledException) when (_closing) { }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "[Tray] Stop failed.");
+            _logger.LogError(exception, "[Tray] Status check failed.");
+            if (!_closing && !_changingServer)
+            {
+                SetStatus(new(ServerState.Error));
+                if (notify) Notify(StatusText(_serverStatus), false);
+            }
+        }
+        finally
+        {
+            _refreshing = false;
+            UpdateServerCommands();
+        }
+    }
+
+    private async Task OperateAsync(bool start, bool notify = true)
+    {
+        if (_closing || _changingServer) return;
+        _changingServer = true;
+        _status.Text = TrayText.Get(start ? "ServerStarting" : "ServerStopping");
+        _icon.Text = TrayText.Get(start ? "TrayStarting" : "TrayStopping");
+        UpdateServerCommands();
+        try
+        {
+            var status = start ? await _controller.StartAsync(_lifetime.Token)
+                : await _controller.StopAsync(_lifetime.Token);
+            if (_closing) return;
+            SetStatus(status);
+            var success = status.State == (start ? ServerState.Running : ServerState.Stopped);
+            ExitCode = success ? 0 : 1;
+            if (notify) Notify(success ? TrayText.Get(start ? "StartSucceeded" : "StopSucceeded")
+                : TrayText.Get("ServerOperationFailed"), success);
+        }
+        catch (OperationCanceledException) when (_closing) { }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "[Tray] Server operation failed.");
             ExitCode = 1;
-            SetStatus("Failed");
+            if (!_closing)
+            {
+                SetStatus(new(ServerState.Error));
+                if (notify) Notify(TrayText.Get("ServerOperationFailed"), false);
+            }
         }
         finally
         {
             _changingServer = false;
-            _exit.Enabled = true;
             UpdateServerCommands();
         }
     }
 
     private async void RestartClicked(object? sender, EventArgs e)
     {
-        if (!_restart.Enabled) return;
-        _changingServer = true;
-        SetStatus("Stopping");
-        _exit.Enabled = false;
-        try
-        {
-            await StopServerAsync();
-            _settings = KotodamaSettings.Load(KotodamaSettings.ConfigurationPath);
-            ExitCode = 0;
-            StartServer();
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "[Tray] Restart failed.");
-            ExitCode = 1;
-            SetStatus("Failed");
-        }
-        finally
-        {
-            _changingServer = false;
-            UpdateServerCommands();
-            _exit.Enabled = true;
-        }
+        if (!_restart.Enabled || !ConfirmStop()) return;
+        await OperateAsync(start: false, notify: false);
+        if (_serverStatus.State == ServerState.Stopped) await OperateAsync(start: true);
+        else Notify(TrayText.Get("ServerOperationFailed"), false);
     }
 
     private void LogsClicked(object? sender, EventArgs e) => OpenPath(_settings.LogDirectory);
@@ -202,10 +183,7 @@ internal sealed partial class TrayContext : ApplicationContext
 
     private void OpenPath(string path)
     {
-        try
-        {
-            using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-        }
+        try { using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
         catch (Exception exception)
         {
             _logger.LogError(exception, "[Tray] Could not open selected path.");
@@ -215,43 +193,66 @@ internal sealed partial class TrayContext : ApplicationContext
 
     private async void ExitClicked(object? sender, EventArgs e)
     {
+        if (_closing || _changingServer) return;
         _closing = true;
         _menu.Enabled = false;
-        await StopServerAsync();
-        ExitThread();
+        try
+        {
+            var status = await _controller.StopAsync(_lifetime.Token);
+            if (status.State != ServerState.Stopped) throw new InvalidOperationException("The server did not stop.");
+            ExitThread();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "[Tray] Exit failed.");
+            _closing = false;
+            _menu.Enabled = true;
+            SetStatus(new(ServerState.Error));
+            Notify(TrayText.Get("ServerOperationFailed"), false);
+        }
     }
 
-    private void SetStatus(string resource)
+    internal static string StatusText(ServerStatus status) => status.State == ServerState.Running
+        ? string.IsNullOrWhiteSpace(status.Version) ? TrayText.Get("ServerRunning")
+            : string.Format(TrayText.Get("ServerRunningVersion"), status.Version)
+        : TrayText.Get("Server" + status.State);
+
+    private void SetStatus(ServerStatus status)
     {
-        _serverStatus = resource;
-        var running = resource == "Running";
-        _status.Text = string.Format(TrayText.Get("ServerStatus"), running ? "ON" : "OFF");
-        _status.Image = running ? _runningLed : _stoppedLed;
-        _status.ToolTipText = TrayText.Get(resource);
-        _icon.Text = TrayText.Get(resource);
+        _serverStatus = status;
+        _status.Text = StatusText(status);
+        _status.Image = _serverMenu.Image = _led.For(status.State);
+        var tooltip = TrayText.Get("Tray" + status.State);
+        _icon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
         UpdateServerCommands();
     }
 
+    private void Notify(string message, bool success) => _icon.ShowBalloonTip(5000, "Kotodama", message,
+        success ? ToolTipIcon.Info : ToolTipIcon.Warning);
+
     private void UpdateServerCommands()
     {
-        var active = _serverStatus == "Running";
-        var available = !_closing && !_changingServer && _serverStatus is not ("Starting" or "Stopping");
-        _start.Enabled = available && !active;
-        _stopServer.Enabled = available && active;
-        _restart.Enabled = available;
+        var available = !_closing && !_changingServer;
+        _start.Enabled = available && _serverStatus.State != ServerState.Running;
+        _stopServer.Enabled = available && _serverStatus.State != ServerState.Stopped;
+        _check.Enabled = available && !_refreshing;
+        _restart.Enabled = _exit.Enabled = available;
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && !_disposed)
         {
+            _disposed = true;
+            _closing = true;
+            _lifetime.Cancel();
             _icon.Visible = false;
             _components?.Dispose();
             _applicationIcon?.Dispose();
-            _runningLed?.Dispose();
-            _stoppedLed?.Dispose();
-            _stop?.Dispose();
+            _led.Dispose();
+            _controller.Dispose();
             _stopSignal.Dispose();
+            _lifetime.Dispose();
         }
         base.Dispose(disposing);
     }

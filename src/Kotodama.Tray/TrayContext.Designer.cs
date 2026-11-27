@@ -8,11 +8,11 @@ internal sealed partial class TrayContext
     private Icon _applicationIcon = null!;
     private ContextMenuStrip _menu = null!;
     private ToolStripMenuItem _serverMenu = null!;
-    private ToolStripMenuItem _status = null!;
+    private ToolStripLabel _status = null!;
     private ToolStripMenuItem _start = null!;
     private ToolStripMenuItem _stopServer = null!;
-    private Bitmap _runningLed = null!;
-    private Bitmap _stoppedLed = null!;
+    private readonly StatusLed _led = new();
+    private ToolStripMenuItem _check = null!;
     private ToolStripMenuItem _restart = null!;
     private ToolStripMenuItem _logs = null!;
     private ToolStripMenuItem _config = null!;
@@ -24,25 +24,24 @@ internal sealed partial class TrayContext
         _components = new System.ComponentModel.Container();
         _menu = new ContextMenuStrip(_components);
         _serverMenu = new ToolStripMenuItem(TrayText.Get("Server"));
-        _status = new ToolStripMenuItem();
+        _status = new ToolStripLabel();
         _start = new ToolStripMenuItem(TrayText.Get("StartServer"));
         _stopServer = new ToolStripMenuItem(TrayText.Get("StopServer"));
-        _runningLed = CreateStatusLed(Color.LimeGreen);
-        _stoppedLed = CreateStatusLed(Color.FromArgb(64, 64, 64));
+        _check = new ToolStripMenuItem(TrayText.Get("CheckStatus"));
         _restart = new ToolStripMenuItem();
         _logs = new ToolStripMenuItem();
         _config = new ToolStripMenuItem();
         _exit = new ToolStripMenuItem();
         _startup = new System.Windows.Forms.Timer(_components);
         _icon = new NotifyIcon(_components);
-        _status.Text = string.Format(TrayText.Get("ServerStatus"), "OFF");
-        _status.Image = _stoppedLed;
-        _status.ToolTipText = TrayText.Get("Starting");
-        _start.Enabled = false;
-        _stopServer.Enabled = false;
+        _status.Text = TrayText.Get("ServerUnknown");
+        _status.Image = _serverMenu.Image = _led.For(ServerState.Unknown);
+        _check.Click += CheckClicked;
+        _serverMenu.DropDownOpening += ServerMenuOpened;
         _start.Click += StartClicked;
         _stopServer.Click += StopClicked;
-        _serverMenu.DropDownItems.AddRange([_status, _start, _stopServer]);
+        var productName = new ToolStripLabel(TrayText.Get("ProductName"));
+        _serverMenu.DropDownItems.AddRange([productName, _status, new ToolStripSeparator(), _check, _start, _stopServer]);
         _restart.Text = TrayText.Get("Restart");
         _restart.Enabled = false;
         _restart.Click += RestartClicked;
@@ -54,26 +53,18 @@ internal sealed partial class TrayContext
         about.Click += AboutClicked;
         _exit.Text = TrayText.Get("Exit");
         _exit.Click += ExitClicked;
-        _menu.Items.AddRange([_serverMenu, _restart, _logs, _config, about, _exit]);
+        _menu.Items.AddRange([_restart, _logs, _config, about, new ToolStripSeparator(),
+            _serverMenu, new ToolStripSeparator(), _exit]);
         _icon.ContextMenuStrip = _menu;
         using var iconStream = typeof(TrayContext).Assembly.GetManifestResourceStream("Kotodama.Tray.Icon")
             ?? throw new InvalidOperationException("The Kotodama icon resource is missing.");
         _applicationIcon = new Icon(iconStream, SystemInformation.SmallIconSize);
         _icon.Icon = _applicationIcon;
-        _icon.Text = TrayText.Get("Starting");
+        _icon.Text = TrayText.Get("TrayUnknown");
         _icon.Visible = true;
         _startup.Interval = 100;
         _startup.Tick += StartupTick;
         _startup.Start();
     }
 
-    private static Bitmap CreateStatusLed(Color color)
-    {
-        var bitmap = new Bitmap(16, 16);
-        using var graphics = Graphics.FromImage(bitmap);
-        graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        using var brush = new SolidBrush(color);
-        graphics.FillEllipse(brush, 2, 2, 12, 12);
-        return bitmap;
-    }
 }

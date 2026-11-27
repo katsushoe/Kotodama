@@ -2,6 +2,8 @@
 
 Status: Accepted (2026-10-25、ユーザー指示)
 
+同一プロセスでHTTPホストを実行する判断は、[ADR-0004](ADR-0004-tray-server-process.ja.md)により独立プロセスへ変更しました。ユーザー単位MSI・保存先・移行方針は維持します。
+
 ## Context
 
 個人PCで利用するKotodamaをWindowsサービスとして更新すると管理者権限が必要になる。
