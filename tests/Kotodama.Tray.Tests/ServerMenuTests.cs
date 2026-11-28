@@ -1,0 +1,142 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+using System.Windows.Forms;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace Kotodama.Tray.Tests;
+
+public sealed class ServerMenuTests
+{
+    [Theory]
+    [InlineData(ServerState.Unknown, true, true)]
+    [InlineData(ServerState.Running, false, true)]
+    [InlineData(ServerState.NotResponding, true, true)]
+    [InlineData(ServerState.Error, true, true)]
+    [InlineData(ServerState.Stopped, true, false)]
+    public void Status_UpdatesBothLampsAndCommands(object stateValue, bool canStart, bool canStop)
+    {
+        var state = (ServerState)stateValue;
+        OnUiThread(context =>
+        {
+            Invoke(context, "SetStatus", new ServerStatus(state, "1.2.3"));
+            var status = Field<ToolStripLabel>(context, "_status");
+            var parent = Field<ToolStripMenuItem>(context, "_serverMenu");
+            Assert.False(status.CanSelect);
+            Assert.True(status.Enabled);
+            Assert.Same(parent.Image, status.Image);
+            Assert.Equal(TrayContext.StatusText(new(state, "1.2.3")), status.Text);
+            Assert.Equal(canStart, Field<ToolStripMenuItem>(context, "_start").Enabled);
+            Assert.Equal(canStop, Field<ToolStripMenuItem>(context, "_stopServer").Enabled);
+            Assert.Equal(6, parent.DropDownItems.Count);
+            var productName = Assert.IsType<ToolStripLabel>(parent.DropDownItems[0]);
+            Assert.Equal("Kotodama", productName.Text);
+            Assert.False(productName.CanSelect);
+            Assert.Same(status, parent.DropDownItems[1]);
+            Assert.IsType<ToolStripSeparator>(parent.DropDownItems[2]);
+            Assert.Equal(TrayText.Get("Tray" + state), Field<NotifyIcon>(context, "_icon").Text);
+            var menu = Field<ContextMenuStrip>(context, "_menu");
+            Assert.Same(parent, menu.Items[^3]);
+            Assert.IsType<ToolStripSeparator>(menu.Items[^2]);
+        });
+    }
+
+    [Theory]
+    [InlineData("ja", "MCPサーバー: 稼働中（1.2.3）", "状態: 未確認", "Kotodama：MCPサーバー稼働中")]
+    [InlineData("en", "MCP server: running (1.2.3)", "Status: unknown", "Kotodama: MCP server running")]
+    public void Resources_ProvideBothLanguages(string language, string running, string unknown, string tooltip)
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+            Assert.Equal(running, TrayContext.StatusText(new(ServerState.Running, "1.2.3")));
+            Assert.Equal(unknown, TrayContext.StatusText(new(ServerState.Unknown)));
+            Assert.Equal(tooltip, TrayText.Get("TrayRunning"));
+            Assert.Contains("Codex", TrayText.Get("StopConfirmation"));
+            Assert.Contains("Claude Code", TrayText.Get("StopConfirmation"));
+            Assert.Contains("Kotodama", TrayText.Get("StopConfirmation"));
+        }
+        finally { CultureInfo.CurrentUICulture = previous; }
+    }
+
+    [Fact]
+    public void Busy_DisablesBothOperationsAndExit()
+    {
+        OnUiThread(context =>
+        {
+            typeof(TrayContext).GetField("_changingServer", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(context, true);
+            Invoke(context, "SetStatus", new ServerStatus(ServerState.Running));
+            Assert.False(Field<ToolStripMenuItem>(context, "_start").Enabled);
+            Assert.False(Field<ToolStripMenuItem>(context, "_stopServer").Enabled);
+            Assert.False(Field<ToolStripMenuItem>(context, "_exit").Enabled);
+        });
+    }
+
+    [Fact]
+    public void Dispose_WhenApplicationAndOwnerBothDispose_DoesNotThrow()
+    {
+        OnUiThread(context => context.Dispose());
+    }
+
+    [Fact]
+    public void Led_ExportsFourTransparentPillsAndReusesImages()
+    {
+        using var led = new StatusLed();
+        var states = new[] { ServerState.Running, ServerState.NotResponding, ServerState.Error, ServerState.Stopped };
+        var output = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../artifacts/status-led"));
+        Directory.CreateDirectory(output);
+        using var preview = new Bitmap(640, 180);
+        using var graphics = Graphics.FromImage(preview);
+        graphics.Clear(Color.White);
+        graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+        for (var index = 0; index < states.Length; index++)
+        {
+            var bitmap = (Bitmap)led.For(states[index]);
+            Assert.Same(bitmap, led.For(states[index]));
+            Assert.Equal(new Size(16, 16), bitmap.Size);
+            Assert.Equal(0, bitmap.GetPixel(8, 0).A);
+            Assert.NotEqual(0, bitmap.GetPixel(8, 8).A);
+            Assert.True(bitmap.GetPixel(8, 6).GetBrightness() > bitmap.GetPixel(8, 9).GetBrightness());
+            bitmap.Save(Path.Combine(output, states[index] + ".png"), ImageFormat.Png);
+            graphics.DrawImage(bitmap, index * 160 + 16, 8, 128, 128);
+            graphics.DrawString(states[index].ToString(), SystemFonts.DefaultFont, Brushes.Black, index * 160 + 8, 150);
+        }
+        Assert.Same(led.For(ServerState.Stopped), led.For(ServerState.Unknown));
+        preview.Save(Path.Combine(output, "preview.png"), ImageFormat.Png);
+    }
+
+    private static void OnUiThread(Action<TrayContext> check)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+                using var http = new HttpClient(new ProbeHandler((_, _) => throw new HttpRequestException()));
+                using var controller = new ServerController("unused.exe", "missing.json", NullLogger.Instance,
+                    http, new FakeProcessControl());
+                using var context = new TrayContext(new KotodamaSettings(), NullLogger.Instance, true, controller);
+                Field<System.Windows.Forms.Timer>(context, "_startup").Stop();
+                check(context);
+            }
+            catch (Exception exception) { failure = exception; }
+        })
+        { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "UI test timed out.");
+        if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    private static T Field<T>(TrayContext context, string name) =>
+        (T)typeof(TrayContext).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(context)!;
+
+    private static object? Invoke(TrayContext context, string name, params object[] args) =>
+        typeof(TrayContext).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(context, args);
+}

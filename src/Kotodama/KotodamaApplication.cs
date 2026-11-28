@@ -77,7 +77,7 @@ internal static class KotodamaApplication
             return BackupAsync(args[1], KotodamaSettings.Load(KotodamaSettings.ConfigurationPath));
         }
 
-        return RunHttpAsync(args, KotodamaSettings.Load(KotodamaSettings.ConfigurationPath));
+        return ServerShutdown.RunAsync(args, KotodamaSettings.Load(KotodamaSettings.ConfigurationPath));
     }
 
     private static async Task<int> RunHookAsync(string clientName, string eventName)
@@ -123,6 +123,11 @@ internal static class KotodamaApplication
             });
         }
 
+        app.MapGet("/health", () => Results.Json(new
+        {
+            status = "ok",
+            version = typeof(KotodamaApplication).Assembly.GetName().Version!.ToString(),
+        }));
         app.MapMcp(ServerSettings.HttpPath);
         await InitializeStoreAsync(app.Services);
         await app.RunAsync(cancellationToken);

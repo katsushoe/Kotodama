@@ -50,7 +50,8 @@ internal static class Program
             Application.ThreadException += onError;
             try
             {
-                using var context = new TrayContext(settings, logger);
+                var skipStartupUpdate = args.SequenceEqual(["--skip-startup-update"], StringComparer.OrdinalIgnoreCase);
+                using var context = new TrayContext(settings, logger, skipStartupUpdate);
                 Application.Run(context);
                 return context.ExitCode;
             }

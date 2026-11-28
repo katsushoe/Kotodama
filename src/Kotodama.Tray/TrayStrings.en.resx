@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Starting" xml:space="preserve"><value>Kotodama: starting</value></data>
+  <data name="Running" xml:space="preserve"><value>Kotodama: running</value></data>
+  <data name="Stopped" xml:space="preserve"><value>Kotodama: stopped</value></data>
+  <data name="Stopping" xml:space="preserve"><value>Kotodama: stopping</value></data>
+  <data name="Failed" xml:space="preserve"><value>Kotodama: start failed (check logs)</value></data>
+  <data name="Server" xml:space="preserve"><value>MCP server</value></data>
+  <data name="ProductName" xml:space="preserve"><value>Kotodama</value></data>
+  <data name="TrayUnknown" xml:space="preserve"><value>Kotodama: MCP server status unknown</value></data>
+  <data name="TrayRunning" xml:space="preserve"><value>Kotodama: MCP server running</value></data>
+  <data name="TrayNotResponding" xml:space="preserve"><value>Kotodama: MCP server not responding</value></data>
+  <data name="TrayError" xml:space="preserve"><value>Kotodama: MCP server error</value></data>
+  <data name="TrayStopped" xml:space="preserve"><value>Kotodama: MCP server stopped</value></data>
+  <data name="TrayStarting" xml:space="preserve"><value>Kotodama: MCP server starting</value></data>
+  <data name="TrayStopping" xml:space="preserve"><value>Kotodama: MCP server stopping...</value></data>
+  <data name="ServerStatus" xml:space="preserve"><value>Status: {0}</value></data>
+  <data name="StartServer" xml:space="preserve"><value>Start</value></data>
+  <data name="StopServer" xml:space="preserve"><value>Stop</value></data>
+  <data name="CheckStatus" xml:space="preserve"><value>Check status</value></data>
+  <data name="ServerUnknown" xml:space="preserve"><value>Status: unknown</value></data>
+  <data name="ServerRunning" xml:space="preserve"><value>MCP server: running</value></data>
+  <data name="ServerRunningVersion" xml:space="preserve"><value>MCP server: running ({0})</value></data>
+  <data name="ServerNotResponding" xml:space="preserve"><value>MCP server: not responding</value></data>
+  <data name="ServerError" xml:space="preserve"><value>MCP server: error</value></data>
+  <data name="ServerStopped" xml:space="preserve"><value>MCP server: stopped</value></data>
+  <data name="ServerStarting" xml:space="preserve"><value>Status: starting...</value></data>
+  <data name="ServerStopping" xml:space="preserve"><value>Status: stopping...</value></data>
+  <data name="StopConfirmation" xml:space="preserve"><value>Stopping the MCP server disconnects every Codex and Claude Code session that uses Kotodama until it is started again. Stop the server?</value></data>
+  <data name="StartSucceeded" xml:space="preserve"><value>The MCP server has started.</value></data>
+  <data name="StopSucceeded" xml:space="preserve"><value>The MCP server has stopped.</value></data>
+  <data name="ServerOperationFailed" xml:space="preserve"><value>The MCP server operation failed. Check the logs.</value></data>
+  <data name="Restart" xml:space="preserve"><value>Restart</value></data>
+  <data name="Logs" xml:space="preserve"><value>Open log folder</value></data>
+  <data name="Config" xml:space="preserve"><value>Settings</value></data>
+  <data name="About" xml:space="preserve"><value>About</value></data>
+  <data name="AboutDescription" xml:space="preserve"><value>Stores and searches knowledge for AI clients</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>Version: {0}</value></data>
+  <data name="AboutDeveloper" xml:space="preserve"><value>Developer: {0}</value></data>
+  <data name="AboutLicense" xml:space="preserve"><value>License: MIT</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>Kotodama settings</value></data>
+  <data name="DatabaseLabel" xml:space="preserve"><value>Database</value></data>
+  <data name="LogDirectoryLabel" xml:space="preserve"><value>Log folder</value></data>
+  <data name="UrlLabel" xml:space="preserve"><value>Server URL</value></data>
+  <data name="TokenLabel" xml:space="preserve"><value>Authentication token</value></data>
+  <data name="IntervalLabel" xml:space="preserve"><value>Dream interval (seconds)</value></data>
+  <data name="TempStoreLabel" xml:space="preserve"><value>Temporary store</value></data>
+  <data name="AutoUpdateLabel" xml:space="preserve"><value>Update automatically at startup</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="SettingsSaved" xml:space="preserve"><value>Settings saved. Select Restart in the tray menu to apply them.</value></data>
+  <data name="SettingsSaveFailed" xml:space="preserve"><value>Could not save settings. Check the values and file permissions.</value></data>
+  <data name="Exit" xml:space="preserve"><value>Exit</value></data>
+  <data name="UnexpectedError" xml:space="preserve"><value>An unexpected error occurred. Check the Kotodama logs.</value></data>
+</root>

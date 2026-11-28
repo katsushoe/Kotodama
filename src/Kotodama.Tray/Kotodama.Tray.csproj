@@ -3,11 +3,15 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
-    <Version>0.21.0</Version>
+    <ApplicationIcon>../../assets/kotodama.ico</ApplicationIcon>
+    <Version>0.22.1</Version>
+    <Product>Kotodama</Product>
     <Company>Akatsukisoft</Company>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Kotodama.Tray.Tests" />
     <ProjectReference Include="../Kotodama/Kotodama.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="Kotodama.Tray.Icon" />
   </ItemGroup>
 </Project>

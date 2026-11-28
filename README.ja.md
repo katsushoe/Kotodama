@@ -69,14 +69,14 @@ Claimは明示的な撤回で`active -> retracted`、`dream`で`active -> stale`
 
 ## 現在の開発版MSI（ユーザー権限のトレイ常駐）
 
-現在のソースはユーザー単位のトレイ常駐アプリを生成します。この開発版パッケージの公開ダウンロードリンクは本書では案内していません。[開発手順](DEVELOPMENT.ja.md#msi生成)または[インストーラービルド手順（英語）](installer/README.md)から`Kotodama-0.21.0-user-x64.msi`を作成します。
+現在のソースはユーザー単位のトレイ常駐アプリを生成します。この開発版パッケージの公開ダウンロードリンクは本書では案内していません。[開発手順](DEVELOPMENT.ja.md#msi生成)または[インストーラービルド手順（英語）](installer/README.md)から`Kotodama-0.22.1-user-x64.msi`を作成します。
 
 インストール先は`C:\Kotodama`です。`bin`にプログラム、`config`に唯一の設定ファイル、`data`にSQLite DB、`logs`に日別ログを配置します。初回の保存先権限設定と旧サービス版の撤去は[Windowsインストール](INSTALLATION.ja.md)を参照してください。この初回準備には管理者権限が必要です。
 
 準備後は通常ユーザーのPowerShellで導入・更新します。
 
 ```powershell
-msiexec.exe /i "Kotodama-0.21.0-user-x64.msi" /norestart
+msiexec.exe /i "Kotodama-0.22.1-user-x64.msi" /norestart
 & C:\Kotodama\bin\Kotodama.Tray.exe
 ```
 

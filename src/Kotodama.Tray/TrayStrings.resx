@@ -7,10 +7,54 @@
   <data name="Starting" xml:space="preserve"><value>Kotodama: 起動中</value></data>
   <data name="Running" xml:space="preserve"><value>Kotodama: 稼働中</value></data>
   <data name="Stopped" xml:space="preserve"><value>Kotodama: 停止</value></data>
+  <data name="Stopping" xml:space="preserve"><value>Kotodama: 停止中</value></data>
+  <data name="Server" xml:space="preserve"><value>MCPサーバー</value></data>
+  <data name="ProductName" xml:space="preserve"><value>Kotodama</value></data>
+  <data name="TrayUnknown" xml:space="preserve"><value>Kotodama：MCPサーバー状態未確認</value></data>
+  <data name="TrayRunning" xml:space="preserve"><value>Kotodama：MCPサーバー稼働中</value></data>
+  <data name="TrayNotResponding" xml:space="preserve"><value>Kotodama：MCPサーバー応答なし</value></data>
+  <data name="TrayError" xml:space="preserve"><value>Kotodama：MCPサーバーエラー</value></data>
+  <data name="TrayStopped" xml:space="preserve"><value>Kotodama：MCPサーバー停止中</value></data>
+  <data name="TrayStarting" xml:space="preserve"><value>Kotodama：MCPサーバー起動中</value></data>
+  <data name="TrayStopping" xml:space="preserve"><value>Kotodama：MCPサーバー停止中...</value></data>
+  <data name="ServerStatus" xml:space="preserve"><value>状態: {0}</value></data>
+  <data name="StartServer" xml:space="preserve"><value>起動</value></data>
+  <data name="StopServer" xml:space="preserve"><value>停止</value></data>
+  <data name="CheckStatus" xml:space="preserve"><value>状態を確認</value></data>
+  <data name="ServerUnknown" xml:space="preserve"><value>状態: 未確認</value></data>
+  <data name="ServerRunning" xml:space="preserve"><value>MCPサーバー: 稼働中</value></data>
+  <data name="ServerRunningVersion" xml:space="preserve"><value>MCPサーバー: 稼働中（{0}）</value></data>
+  <data name="ServerNotResponding" xml:space="preserve"><value>MCPサーバー: 応答なし</value></data>
+  <data name="ServerError" xml:space="preserve"><value>MCPサーバー: エラー</value></data>
+  <data name="ServerStopped" xml:space="preserve"><value>MCPサーバー: 停止中</value></data>
+  <data name="ServerStarting" xml:space="preserve"><value>状態: 起動中...</value></data>
+  <data name="ServerStopping" xml:space="preserve"><value>状態: 停止中...</value></data>
+  <data name="StopConfirmation" xml:space="preserve"><value>MCPサーバーを停止すると、再び起動するまでKotodamaを使うCodexとClaude Codeのすべてのセッションが切断されます。停止しますか？</value></data>
+  <data name="StartSucceeded" xml:space="preserve"><value>MCPサーバーを起動しました。</value></data>
+  <data name="StopSucceeded" xml:space="preserve"><value>MCPサーバーを停止しました。</value></data>
+  <data name="ServerOperationFailed" xml:space="preserve"><value>MCPサーバーの操作を完了できませんでした。ログを確認してください。</value></data>
   <data name="Failed" xml:space="preserve"><value>Kotodama: 起動失敗（ログを確認）</value></data>
   <data name="Restart" xml:space="preserve"><value>再起動</value></data>
   <data name="Logs" xml:space="preserve"><value>ログフォルダーを開く</value></data>
-  <data name="Config" xml:space="preserve"><value>設定ファイルを開く</value></data>
+  <data name="Config" xml:space="preserve"><value>設定</value></data>
+  <data name="About" xml:space="preserve"><value>バージョン情報</value></data>
+  <data name="AboutDescription" xml:space="preserve"><value>AIクライアント向けの知識を保存・検索するアプリ</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>バージョン：{0}</value></data>
+  <data name="AboutDeveloper" xml:space="preserve"><value>開発元：{0}</value></data>
+  <data name="AboutLicense" xml:space="preserve"><value>ライセンス：MIT</value></data>
+  <data name="Close" xml:space="preserve"><value>閉じる</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>Kotodama の設定</value></data>
+  <data name="DatabaseLabel" xml:space="preserve"><value>データベース</value></data>
+  <data name="LogDirectoryLabel" xml:space="preserve"><value>ログフォルダー</value></data>
+  <data name="UrlLabel" xml:space="preserve"><value>接続先 URL</value></data>
+  <data name="TokenLabel" xml:space="preserve"><value>認証トークン</value></data>
+  <data name="IntervalLabel" xml:space="preserve"><value>整理間隔（秒）</value></data>
+  <data name="TempStoreLabel" xml:space="preserve"><value>一時保存方式</value></data>
+  <data name="AutoUpdateLabel" xml:space="preserve"><value>起動時の自動更新</value></data>
+  <data name="Save" xml:space="preserve"><value>保存</value></data>
+  <data name="Cancel" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="SettingsSaved" xml:space="preserve"><value>設定を保存しました。反映するにはトレイメニューの「再起動」を選択してください。</value></data>
+  <data name="SettingsSaveFailed" xml:space="preserve"><value>設定を保存できませんでした。入力内容とファイルのアクセス権を確認してください。</value></data>
   <data name="Exit" xml:space="preserve"><value>終了</value></data>
   <data name="UnexpectedError" xml:space="preserve"><value>予期しないエラーが発生しました。Kotodamaのログを確認してください。</value></data>
 </root>

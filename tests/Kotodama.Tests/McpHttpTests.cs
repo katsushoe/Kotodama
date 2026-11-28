@@ -29,6 +29,17 @@ public sealed class McpHttpTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Health_WithBearerConfigured_ReturnsOkAndVersionWithoutAuthentication()
+    {
+        using var http = new HttpClient();
+        using var response = await http.GetAsync(new Uri(_endpoint, "/health"));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        body.RootElement.GetProperty("status").GetString().Should().Be("ok");
+        body.RootElement.GetProperty("version").GetString().Should().Be(typeof(KotodamaApplication).Assembly.GetName().Version!.ToString());
+    }
+
+    [Fact]
     public void Initialize_ThroughHttp_ReturnsInstructionsAndCapabilities()
     {
         _client.ServerInfo.Name.Should().Be("Kotodama");
@@ -89,7 +100,7 @@ public sealed class McpHttpTests : IAsyncLifetime
     {
         var result = await _client.CallToolAsync("get_version", cancellationToken: CancellationToken.None);
 
-        GetResponseJson(result).Should().Contain("Kotodama").And.Contain("0.21.0").And.Contain("protocolVersion");
+        GetResponseJson(result).Should().Contain("Kotodama").And.Contain("0.22.1").And.Contain("protocolVersion");
     }
 
     [Fact]

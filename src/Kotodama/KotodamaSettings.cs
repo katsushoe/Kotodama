@@ -15,6 +15,7 @@ internal sealed record KotodamaSettings
     public string Transport { get; init; } = "http";
     public string HttpUrl { get; init; } = ServerSettings.DefaultHttpUrl;
     public string? HttpToken { get; init; }
+    public bool AutoUpdate { get; init; } = true;
 
     internal string SourcePath { get; init; } = ConfigurationPath;
 
