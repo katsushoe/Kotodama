@@ -5,10 +5,19 @@ namespace Kotodama.Tray;
 /// <summary>4色の16pxピル型ランプを共有し、終了時に破棄します。</summary>
 internal sealed class StatusLed : IDisposable
 {
-    private readonly Bitmap _running = Draw(Color.FromArgb(40, 190, 70));
-    private readonly Bitmap _notResponding = Draw(Color.FromArgb(240, 170, 30));
-    private readonly Bitmap _error = Draw(Color.FromArgb(215, 50, 45));
-    private readonly Bitmap _stopped = Draw(Color.FromArgb(150, 150, 150));
+    private readonly Bitmap _running = Draw(ColorFor(ServerState.Running));
+    private readonly Bitmap _notResponding = Draw(ColorFor(ServerState.NotResponding));
+    private readonly Bitmap _error = Draw(ColorFor(ServerState.Error));
+    private readonly Bitmap _stopped = Draw(ColorFor(ServerState.Stopped));
+
+    /// <summary>メニューのランプとトレイアイコンのランプで共有する状態色です。</summary>
+    internal static Color ColorFor(ServerState state) => state switch
+    {
+        ServerState.Running => Color.FromArgb(40, 190, 70),
+        ServerState.NotResponding => Color.FromArgb(240, 170, 30),
+        ServerState.Error => Color.FromArgb(215, 50, 45),
+        _ => Color.FromArgb(150, 150, 150),
+    };
 
     internal Image For(ServerState state) => state switch
     {
