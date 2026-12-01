@@ -222,6 +222,7 @@ internal sealed partial class TrayContext : ApplicationContext
         _serverStatus = status;
         _status.Text = StatusText(status);
         _status.Image = _serverMenu.Image = _led.For(status.State);
+        _icon.Icon = _statusIcons.For(status.State);
         var tooltip = TrayText.Get("Tray" + status.State);
         _icon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
         UpdateServerCommands();
@@ -248,6 +249,7 @@ internal sealed partial class TrayContext : ApplicationContext
             _lifetime.Cancel();
             _icon.Visible = false;
             _components?.Dispose();
+            _statusIcons?.Dispose();
             _applicationIcon?.Dispose();
             _led.Dispose();
             _controller.Dispose();

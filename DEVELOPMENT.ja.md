@@ -30,9 +30,9 @@ dotnet publish src/Kotodama.Tray/Kotodama.Tray.csproj `
 $publishDir = (Resolve-Path artifacts/publish/user-win-x64).Path
 .tools/wix build installer/Package.wxs `
   -arch x64 `
-  -d ProductVersion=0.22.1 `
+  -d ProductVersion=0.22.2 `
   -d PublishDir=$publishDir `
-  -o artifacts/release/Kotodama-0.22.1-user-x64.msi
+  -o artifacts/release/Kotodama-0.22.2-user-x64.msi
 ```
 
 生成先に`Kotodama.Tray.exe`、`Kotodama.exe`、`codex/kotodama-curator.toml`が含まれることを確認します。MSIはHKCU Runへログイン時起動を登録します。初回の保存先権限の設定と旧サービス版からの移行は[Windowsインストール](INSTALLATION.ja.md)を参照してください。初回準備後のMSI導入・更新は通常ユーザー権限で行います。
@@ -42,7 +42,7 @@ $publishDir = (Resolve-Path artifacts/publish/user-win-x64).Path
 `artifacts/publish/user-win-x64`の内容をZIPのルートへ格納し、`Kotodama-<version>-user-win-x64.zip`とします。ZIP内のパス区切りは`/`にしてください。Windows PowerShell 5.1の`System.IO.Compression.ZipFile`は`\`区切りのエントリを作成するため使用しません。
 
 ```powershell
-python -c "import shutil; shutil.make_archive('artifacts/release/Kotodama-0.22.1-user-win-x64', 'zip', 'artifacts/publish/user-win-x64')"
+python -c "import shutil; shutil.make_archive('artifacts/release/Kotodama-0.22.2-user-win-x64', 'zip', 'artifacts/publish/user-win-x64')"
 ```
 
 ZIPのトレイ起動は`Kotodama.Tray.exe`、単独のHTTP起動は`Kotodama.exe --http`です。同時に起動しないでください。どちらも`C:\Kotodama\config\kotodama.json`を必要とするため、展開前後に[初回準備](INSTALLATION.ja.md#保存先と初回準備)を行います。ZIP自身はPATH、ログイン時起動、AIクライアント設定を登録しません。

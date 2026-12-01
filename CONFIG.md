@@ -23,7 +23,7 @@ Right-click the Kotodama notification icon and choose Settings to edit values. C
 
 ## Tray MCP server menu
 
-The notification icon tooltip identifies both the product and its state, for example, `Kotodama: MCP server running`. The MCP server submenu begins with a non-selectable `Kotodama` heading.
+The notification icon tooltip identifies both the product and its state, for example, `Kotodama: MCP server running`. The MCP server submenu begins with a non-selectable `Kotodama` heading. The notification icon itself also shows the MCP server state as a white-ringed round lamp in its bottom-right corner, using the same colors as the table below; no lamp is shown while the state is unknown.
 
 The existing menu order is preserved. MCP server appears above the separator before Exit. Its submenu contains a noninteractive status label, a separator, Check status, Start, and Stop. Both the parent item and status label display a 16×16 pill lamp. Windows UI culture selects the English resource for English; other cultures use the default Japanese resource.
 

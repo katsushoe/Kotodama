@@ -6,6 +6,7 @@ internal sealed partial class TrayContext
     private System.ComponentModel.IContainer? _components;
     private NotifyIcon _icon = null!;
     private Icon _applicationIcon = null!;
+    private TrayStatusIcons _statusIcons = null!;
     private ContextMenuStrip _menu = null!;
     private ToolStripMenuItem _serverMenu = null!;
     private ToolStripLabel _status = null!;
@@ -59,7 +60,8 @@ internal sealed partial class TrayContext
         using var iconStream = typeof(TrayContext).Assembly.GetManifestResourceStream("Kotodama.Tray.Icon")
             ?? throw new InvalidOperationException("The Kotodama icon resource is missing.");
         _applicationIcon = new Icon(iconStream, SystemInformation.SmallIconSize);
-        _icon.Icon = _applicationIcon;
+        _statusIcons = new TrayStatusIcons(_applicationIcon);
+        _icon.Icon = _statusIcons.For(ServerState.Unknown);
         _icon.Text = TrayText.Get("TrayUnknown");
         _icon.Visible = true;
         _startup.Interval = 100;

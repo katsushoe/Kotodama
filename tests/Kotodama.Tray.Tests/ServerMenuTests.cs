@@ -39,6 +39,7 @@ public sealed class ServerMenuTests
             Assert.Same(status, parent.DropDownItems[1]);
             Assert.IsType<ToolStripSeparator>(parent.DropDownItems[2]);
             Assert.Equal(TrayText.Get("Tray" + state), Field<NotifyIcon>(context, "_icon").Text);
+            Assert.Same(Field<TrayStatusIcons>(context, "_statusIcons").For(state), Field<NotifyIcon>(context, "_icon").Icon);
             var menu = Field<ContextMenuStrip>(context, "_menu");
             Assert.Same(parent, menu.Items[^3]);
             Assert.IsType<ToolStripSeparator>(menu.Items[^2]);

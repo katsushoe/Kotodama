@@ -78,14 +78,14 @@ The storage model preserves conflicting positive and negative claims, distinguis
 
 ### Current development MSI (user tray)
 
-The current source builds a user-scoped tray application. These instructions do not provide a public download link for that development package. Build `Kotodama-0.22.1-user-x64.msi` using [the development guide (Japanese)](DEVELOPMENT.ja.md#msi生成) or [the installer build guide](installer/README.md).
+The current source builds a user-scoped tray application. These instructions do not provide a public download link for that development package. Build `Kotodama-0.22.2-user-x64.msi` using [the development guide (Japanese)](DEVELOPMENT.ja.md#msi生成) or [the installer build guide](installer/README.md).
 
 The package installs under `C:\Kotodama`: `bin` holds executables, `config` the canonical settings file, `data` the SQLite database, and `logs` daily logs. Complete the initial folder permission setup and legacy service removal in [the installation guide (Japanese)](INSTALLATION.ja.md) first; that initial preparation requires administrator privileges.
 
 After preparation, install or update from a non-elevated PowerShell:
 
 ```powershell
-msiexec.exe /i "Kotodama-0.22.1-user-x64.msi" /norestart
+msiexec.exe /i "Kotodama-0.22.2-user-x64.msi" /norestart
 & C:\Kotodama\bin\Kotodama.Tray.exe
 ```
 
