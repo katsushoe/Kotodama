@@ -115,30 +115,32 @@ internal static class StartupUpdate
         return output.ToArray();
     }
 
+    /// <summary>トレイ停止を待ってMSIを無人実行し、結果にかかわらずトレイを再起動する更新スクリプト。</summary>
+    internal const string InstallScript = """
+        param([int]$OwnerId, [string]$Installer, [string]$Tray, [string]$Log)
+        $ErrorActionPreference = 'Stop'
+        $restart = $true
+        try {
+            Wait-Process -Id $OwnerId -Timeout 60 -ErrorAction SilentlyContinue
+            if (Get-Process -Id $OwnerId -ErrorAction SilentlyContinue) { throw 'Tray did not stop.' }
+            $args = @('/i', ('"' + $Installer + '"'), '/qn', '/norestart', 'KOTODAMA_START_TRAY=0', '/l*v', ('"' + $Log + '"'))
+            $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList $args -PassThru -WindowStyle Hidden
+            if (-not $process.WaitForExit(600000)) { $restart = $false; throw 'Installer timed out; its outcome is unknown.' }
+            if ($process.ExitCode -notin @(0, 3010)) { throw "Installer failed with exit code $($process.ExitCode)." }
+        } catch {
+            $_ | Out-File -LiteralPath ($Log + '.error.txt') -Encoding utf8
+        } finally {
+            if ($restart -and (Test-Path -LiteralPath $Tray)) {
+                Start-Process -FilePath $Tray -ArgumentList '--skip-startup-update' -WindowStyle Hidden
+            }
+        }
+        """;
+
     internal static void LaunchInstaller(string installer, string logDirectory)
     {
         var folder = Path.GetDirectoryName(installer)!;
         var script = Path.Combine(folder, "install-update.ps1");
-        const string contents = """
-            param([int]$OwnerId, [string]$Installer, [string]$Tray, [string]$Log)
-            $ErrorActionPreference = 'Stop'
-            $restart = $true
-            try {
-                Wait-Process -Id $OwnerId -Timeout 60 -ErrorAction SilentlyContinue
-                if (Get-Process -Id $OwnerId -ErrorAction SilentlyContinue) { throw 'Tray did not stop.' }
-                $args = @('/i', ('"' + $Installer + '"'), '/qn', '/norestart', '/l*v', ('"' + $Log + '"'))
-                $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList $args -PassThru -WindowStyle Hidden
-                if (-not $process.WaitForExit(600000)) { $restart = $false; throw 'Installer timed out; its outcome is unknown.' }
-                if ($process.ExitCode -notin @(0, 3010)) { throw "Installer failed with exit code $($process.ExitCode)." }
-            } catch {
-                $_ | Out-File -LiteralPath ($Log + '.error.txt') -Encoding utf8
-            } finally {
-                if ($restart -and (Test-Path -LiteralPath $Tray)) {
-                    Start-Process -FilePath $Tray -ArgumentList '--skip-startup-update' -WindowStyle Hidden
-                }
-            }
-            """;
-        File.WriteAllText(script, contents);
+        File.WriteAllText(script, InstallScript);
         Directory.CreateDirectory(logDirectory);
         var info = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
         foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script,

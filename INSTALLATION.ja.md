@@ -28,11 +28,11 @@ SIDは通常ユーザーのPowerShellで `[Security.Principal.WindowsIdentity]::
 次を通常ユーザーのPowerShellで実行します。管理者として起動しません。
 
 ```powershell
-msiexec.exe /i "Kotodama-0.22.2-user-x64.msi" /norestart
+msiexec.exe /i "Kotodama-0.22.3-user-x64.msi" /norestart
 ```
 
 MSIはユーザーのPATH、HKCU Runのログイン時起動、Codexおよび導入済みClaude Codeの接続設定とHooksを登録します。
-初回のログインを待たず起動する場合は `C:\Kotodama\bin\Kotodama.Tray.exe` を通常権限で実行します。
+画面ありで（`/qn` 等を付けずに）Install・Upgrade・修復が完了すると、MSIはトレイを自動で起動します（直後の更新確認は1回スキップします）。`/qn` などの無人導入では起動しないため、導入後に手動で起動するか、次回ログインを待ちます。自動起動を止める場合は `msiexec.exe /i "<MSI>" KOTODAMA_START_TRAY=0` と指定し、後で `C:\Kotodama\bin\Kotodama.Tray.exe` を通常権限で実行します。
 Codex用プラグインの配布元は `plugins\kotodama` です。
 設定の読込元は `C:\Kotodama\config\kotodama.json` だけで、環境変数やユーザープロファイル側の設定は読みません。
 
@@ -46,7 +46,7 @@ CLIの業務操作は `Kotodama.exe call` から稼働中のHTTPサーバーへ�
 MSIが終了した後、トレイを再起動します。この再起動では更新確認を一度スキップするため、失敗した更新がその場で繰り返されることはありません。MSIの処理が10分を超えた場合は結果が不明となるため、トレイを自動的に再起動しません。ログフォルダーの `update-install.log` と `update-install.log.error.txt` を確認してから対処してください。自動更新前のDBバックアップは行いません。
 
 手動更新時はDBをバックアップし、新しいMSIを同じ通常権限のコマンドで導入します。
-トレイを終了してから更新し、終了後に再度起動してください。
+起動中のトレイはMSIが終了させ、画面ありの更新なら更新後に自動で起動し直します。自動更新ではトレイ自身が再起動するため、MSIには `KOTODAMA_START_TRAY=0` を渡します。
 既存設定と非空のDBディレクトリは保持されます。
 
 ## Uninstall
