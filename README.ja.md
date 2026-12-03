@@ -69,18 +69,17 @@ Claimは明示的な撤回で`active -> retracted`、`dream`で`active -> stale`
 
 ## 現在の開発版MSI（ユーザー権限のトレイ常駐）
 
-現在のソースはユーザー単位のトレイ常駐アプリを生成します。この開発版パッケージの公開ダウンロードリンクは本書では案内していません。[開発手順](DEVELOPMENT.ja.md#msi生成)または[インストーラービルド手順（英語）](installer/README.md)から`Kotodama-0.22.2-user-x64.msi`を作成します。
+現在のソースはユーザー単位のトレイ常駐アプリを生成します。この開発版パッケージの公開ダウンロードリンクは本書では案内していません。[開発手順](DEVELOPMENT.ja.md#msi生成)または[インストーラービルド手順（英語）](installer/README.md)から`Kotodama-0.22.3-user-x64.msi`を作成します。
 
 インストール先は`C:\Kotodama`です。`bin`にプログラム、`config`に唯一の設定ファイル、`data`にSQLite DB、`logs`に日別ログを配置します。初回の保存先権限設定と旧サービス版の撤去は[Windowsインストール](INSTALLATION.ja.md)を参照してください。この初回準備には管理者権限が必要です。
 
 準備後は通常ユーザーのPowerShellで導入・更新します。
 
 ```powershell
-msiexec.exe /i "Kotodama-0.22.2-user-x64.msi" /norestart
-& C:\Kotodama\bin\Kotodama.Tray.exe
+msiexec.exe /i "Kotodama-0.22.3-user-x64.msi" /norestart
 ```
 
-ユーザー単位MSIはHKCU Runへトレイのログイン時起動を登録し、ユーザーPATHを設定します。トレイから状態確認、設定・ログの表示、再起動、終了を操作できます。更新前にトレイを終了し、更新後に起動します。ログイン前・ログアウト後は稼働しません。`C:\Kotodama\config\kotodama.json`は未作成の場合のみ配置し、更新・削除時にも設定ファイルと非空のデータディレクトリを保持します。
+ユーザー単位MSIはHKCU Runへトレイのログイン時起動を登録し、ユーザーPATHを設定します。トレイから状態確認、設定・ログの表示、再起動、終了を操作できます。画面ありの導入・更新の完了後はMSIがトレイを自動で起動します（`KOTODAMA_START_TRAY=0` で抑止、`/qn` の無人導入では起動しません）。ログイン前・ログアウト後は稼働しません。`C:\Kotodama\config\kotodama.json`は未作成の場合のみ配置し、更新・削除時にも設定ファイルと非空のデータディレクトリを保持します。
 
 ## 公開済み旧版MSI（0.20.0、Windowsサービス方式）
 

@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using FluentAssertions;
+using Kotodama.Tray;
 using Xunit;
 
 namespace Kotodama.Tests;
@@ -73,5 +74,33 @@ public sealed class InstallerDefinitionTests
         component.Element(wix + "File")?.Attribute("KeyPath")?.Value.Should().Be("yes");
         document.Descendants(wix + "ComponentRef")
             .Should().ContainSingle(element => (string?)element.Attribute("Id") == "KotodamaConfiguration");
+    }
+
+    [Fact]
+    public void Package_WhenInstalledWithUi_StartsTrayAfterExecution()
+    {
+        var document = XDocument.Load(PackagePath);
+        var wix = XNamespace.Get("http://wixtoolset.org/schemas/v4/wxs");
+        var action = document.Descendants(wix + "CustomAction")
+            .Single(element => (string?)element.Attribute("Id") == "StartTray");
+        action.Attribute("ExeCommand")?.Value.Should().Contain("Kotodama.Tray.exe").And.Contain("--skip-startup-update");
+        action.Attribute("Execute")?.Value.Should().Be("immediate");
+        action.Attribute("Impersonate")?.Value.Should().Be("yes");
+        action.Attribute("Return")?.Value.Should().Be("asyncNoWait");
+        var custom = document.Descendants(wix + "Custom")
+            .Single(element => (string?)element.Attribute("Action") == "StartTray");
+        custom.Parent?.Name.Should().Be(wix + "InstallUISequence");
+        custom.Attribute("After")?.Value.Should().Be("ExecuteAction");
+        custom.Attribute("Condition")?.Value.Should().Contain("NOT REMOVE~=\"ALL\"").And.Contain("KOTODAMA_START_TRAY=\"1\"");
+        document.Descendants(wix + "Property")
+            .Single(element => (string?)element.Attribute("Id") == "KOTODAMA_START_TRAY")
+            .Attribute("Value")?.Value.Should().Be("1");
+    }
+
+    [Fact]
+    public void InstallScript_WhenUpdatingFromTray_SuppressesInstallerTrayStart()
+    {
+        StartupUpdate.InstallScript.Should().Contain("'KOTODAMA_START_TRAY=0'")
+            .And.Contain("'--skip-startup-update'");
     }
 }
