@@ -37,6 +37,16 @@ $publishDir = (Resolve-Path artifacts/publish/user-win-x64).Path
 
 生成先に`Kotodama.Tray.exe`、`Kotodama.exe`、`codex/kotodama-curator.toml`が含まれることを確認します。MSIはHKCU Runへログイン時起動を登録します。初回の保存先権限の設定と旧サービス版からの移行は[Windowsインストール](INSTALLATION.ja.md)を参照してください。初回準備後のMSI導入・更新は通常ユーザー権限で行います。
 
+## 使い捨て環境でのインストール検証
+
+Windows Sandboxの中で、MSIの導入・更新・削除を検証します。このPCのKotodamaは停止も変更もしません。初回だけWindowsの機能「Windows サンドボックス」を有効にし、PCを再起動してください。
+
+```powershell
+.\tools\InstallSandbox\Start-InstallSandbox.ps1 -Msi <新しいMSI> -PreviousMsi <更新元のMSI>
+```
+
+`-PreviousMsi`を省くと新規導入だけを検証します。`-KeepOpen`で検証後もSandboxを閉じずに残します。結果とMSIログは`artifacts/install-sandbox/<日時>/out`に残ります。Sandboxの利用者は管理者のため、通常ユーザー権限での動作と再ログイン時の自動起動は、この検証では確認できません。
+
 ## Portable ZIP生成
 
 `artifacts/publish/user-win-x64`の内容をZIPのルートへ格納し、`Kotodama-<version>-user-win-x64.zip`とします。ZIP内のパス区切りは`/`にしてください。Windows PowerShell 5.1の`System.IO.Compression.ZipFile`は`\`区切りのエントリを作成するため使用しません。
