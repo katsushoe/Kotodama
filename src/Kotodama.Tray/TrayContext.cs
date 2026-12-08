@@ -16,13 +16,18 @@ internal sealed partial class TrayContext : ApplicationContext
     private bool _closing;
     private bool _changingServer;
     private bool _refreshing;
+    private bool _polling;
+    private int _statusRevision;
     private bool _started;
     private bool _shutdownRequested;
     private bool _disposed;
     internal int ExitCode { get; private set; }
 
+    /// <summary>MCPサーバー状態を読み直してランプへ反映する既定の間隔です。</summary>
+    internal static readonly TimeSpan DefaultStatusPollInterval = TimeSpan.FromSeconds(15);
+
     internal TrayContext(KotodamaSettings settings, ILogger logger, bool skipStartupUpdate,
-        ServerController? controller = null)
+        ServerController? controller = null, TimeSpan? statusPollInterval = null)
     {
         _settings = settings;
         _logger = logger;
@@ -30,6 +35,7 @@ internal sealed partial class TrayContext : ApplicationContext
         _controller = controller ?? new ServerController(Path.Combine(AppContext.BaseDirectory, "Kotodama.exe"),
             KotodamaSettings.ConfigurationPath, logger);
         InitializeComponent();
+        _statusPoll.Interval = (int)(statusPollInterval ?? DefaultStatusPollInterval).TotalMilliseconds;
     }
 
     private async void StartupTick(object? sender, EventArgs e)
@@ -46,6 +52,8 @@ internal sealed partial class TrayContext : ApplicationContext
         }
         if (_started) return;
         _started = true;
+        // 起動直後の判定が一時的な失敗でも、その後の実際の状態をランプへ反映し続けます。
+        _statusPoll.Start();
         await OperateAsync(start: true, notify: false);
         if (_settings.AutoUpdate && !_skipStartupUpdate && !_closing) _ = CheckForUpdatesAsync();
     }
@@ -75,6 +83,7 @@ internal sealed partial class TrayContext : ApplicationContext
     }
 
     private async void ServerMenuOpened(object? sender, EventArgs e) => await RefreshStatusAsync(notify: false);
+    private async void StatusPollTick(object? sender, EventArgs e) => await PollStatusAsync();
     private async void CheckClicked(object? sender, EventArgs e) => await RefreshStatusAsync(notify: true);
     private async void StartClicked(object? sender, EventArgs e) => await OperateAsync(start: true);
 
@@ -87,10 +96,31 @@ internal sealed partial class TrayContext : ApplicationContext
     private bool ConfirmStop() => MessageBox.Show(TrayText.Get("StopConfirmation"), "Kotodama",
         MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
+    /// <summary>
+    /// 定期確認でサーバー状態を読み直します。メニューの操作可否は変えず、確認中に利用者の操作が始まった場合は結果を捨てます。
+    /// </summary>
+    private async Task PollStatusAsync()
+    {
+        if (_closing || _changingServer || _refreshing || _polling) return;
+        _polling = true;
+        var revision = _statusRevision;
+        try
+        {
+            var status = await _controller.GetStatusAsync(_lifetime.Token);
+            if (_closing || _changingServer || revision != _statusRevision || status == _serverStatus) return;
+            _statusRevision++;
+            SetStatus(status);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) { _logger.LogError(exception, "[Tray] Periodic status check failed."); }
+        finally { _polling = false; }
+    }
+
     private async Task RefreshStatusAsync(bool notify)
     {
         if (_closing || _changingServer || _refreshing) return;
         _refreshing = true;
+        _statusRevision++;
         UpdateServerCommands();
         try
         {
@@ -120,6 +150,7 @@ internal sealed partial class TrayContext : ApplicationContext
     {
         if (_closing || _changingServer) return;
         _changingServer = true;
+        _statusRevision++;
         _status.Text = TrayText.Get(start ? "ServerStarting" : "ServerStopping");
         _icon.Text = TrayText.Get(start ? "TrayStarting" : "TrayStopping");
         UpdateServerCommands();

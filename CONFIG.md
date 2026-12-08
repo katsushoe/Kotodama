@@ -35,7 +35,7 @@ The existing menu order is preserved. MCP server appears above the separator bef
 | Stopped | No matching process and no Health response | Gray RGB(150,150,150) |
 | Unknown | Not checked yet | The same gray as stopped |
 
-Health uses the configured `httpUrl` + `/health`. Missing/unreadable settings, invalid JSON, non-HTTP(S), and non-loopback URLs fall back to `http://127.0.0.1:39280/health` for status checks only; required startup validation is unchanged. Health times out after two seconds and returns only status and version without a token. Opening the submenu refreshes status. Check status also displays a balloon: information for running, warning otherwise.
+Health uses the configured `httpUrl` + `/health`. Missing/unreadable settings, invalid JSON, non-HTTP(S), and non-loopback URLs fall back to `http://127.0.0.1:39280/health` for status checks only; required startup validation is unchanged. Health times out after two seconds and returns only status and version without a token. Opening the submenu refreshes status. Check status also displays a balloon: information for running, warning otherwise. Without opening the menu, the tray also re-reads the status every 15 seconds and updates the icon and menu lamps when it changes. This periodic check shows no balloon, and its result is discarded while a start, stop, or check operation is running.
 
 The tray launches the adjacent `Kotodama.exe` as a separate HTTP host. It does not operate Task Scheduler or the legacy Windows service. Only processes whose full executable path matches are managed. Start is disabled while running and Stop while stopped. Startup polls Health every 0.5 seconds for up to 20 seconds and reports an error if readiness is not reached.
 
