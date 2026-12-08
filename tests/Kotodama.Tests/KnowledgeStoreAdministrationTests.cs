@@ -18,8 +18,8 @@ public sealed class KnowledgeStoreAdministrationTests : IAsyncLifetime
     [Fact]
     public async Task RelationType_UpdateAndDelete_WhenUnused_Succeeds()
     {
-        var id = await _store.CreateRelationTypeAsync(new("old_name", "old", RelationKind.Directed));
-        var updated = await _store.UpdateRelationTypeAsync(id, new("new_name", "new", FreshnessPolicy: FreshnessPolicy.Periodic, RefreshAfterSeconds: 60));
+        var id = await _store.CreateRelationTypeAsync(new("old_name", "state", RelationKind.Directed));
+        var updated = await _store.UpdateRelationTypeAsync(id, new("new_name", "temporal", FreshnessPolicy: FreshnessPolicy.Periodic, RefreshAfterSeconds: 60));
         var deleted = await _store.DeleteRelationTypeAsync(id);
 
         updated.Should().Be(new OperationResult(true, "updated", Id: id));
@@ -29,7 +29,7 @@ public sealed class KnowledgeStoreAdministrationTests : IAsyncLifetime
     [Fact]
     public async Task DeleteRelationType_WhenUsed_IsRejected()
     {
-        var id = await _store.CreateRelationTypeAsync(new("used", "test", RelationKind.Directed));
+        var id = await _store.CreateRelationTypeAsync(new("used", "technical", RelationKind.Directed));
         var subject = await _store.CreateEntityAsync(new("subject"));
         var obj = await _store.CreateEntityAsync(new("object"));
         await _store.ProposeClaimAsync(new(subject.Id, obj.Id, "used"));
@@ -40,7 +40,7 @@ public sealed class KnowledgeStoreAdministrationTests : IAsyncLifetime
     [Fact]
     public async Task Claim_ReactivateThenDelete_Succeeds()
     {
-        await _store.CreateRelationTypeAsync(new("claim_admin", "test", RelationKind.Directed));
+        await _store.CreateRelationTypeAsync(new("claim_admin", "technical", RelationKind.Directed));
         var subject = await _store.CreateEntityAsync(new("subject"));
         var obj = await _store.CreateEntityAsync(new("object"));
         var claim = await _store.ProposeClaimAsync(new(subject.Id, obj.Id, "claim_admin"));

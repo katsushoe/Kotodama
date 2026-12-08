@@ -110,11 +110,12 @@ public sealed partial class KnowledgeStore
     {
         ArgumentNullException.ThrowIfNull(input);
         if (IsReservedRelation(input.CanonicalName)) throw new ArgumentException("Reserved relation types are initialized by Kotodama.", nameof(input));
+        var category = NormalizeRelationTypeCategory(input.Category);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = "INSERT INTO relation_types(canonical_name,category,directionality,allow_strength,inverse_name,freshness_policy,refresh_after_seconds,description,created_at,updated_at) VALUES($name,$category,$kind,$strength,$inverse,$freshness,$refresh,$description,$now,$now); SELECT last_insert_rowid();";
         command.Parameters.AddWithValue("$name", input.CanonicalName);
-        command.Parameters.AddWithValue("$category", input.Category);
+        command.Parameters.AddWithValue("$category", category);
         command.Parameters.AddWithValue("$kind", Lower(input.Kind));
         command.Parameters.AddWithValue("$strength", input.AllowStrength ? 1 : 0);
         command.Parameters.AddWithValue("$inverse", (object?)input.InverseName ?? DBNull.Value);
@@ -239,6 +240,9 @@ public sealed partial class KnowledgeStore
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentException.ThrowIfNullOrWhiteSpace(input.CanonicalName);
+        string category;
+        try { category = NormalizeRelationTypeCategory(input.Category); }
+        catch (ArgumentException error) { return new(false, "rejected", error.Message); }
         await using var connection = await OpenAsync(cancellationToken);
         if (IsReservedRelation(input.CanonicalName) || await IsReservedRelationIdAsync(connection, relationTypeId, cancellationToken))
             return new(false, "rejected", "Reserved relation types cannot be changed.");
@@ -246,7 +250,7 @@ public sealed partial class KnowledgeStore
         command.CommandText = "UPDATE relation_types SET canonical_name=$name,category=$category,allow_strength=$strength,inverse_name=$inverse,freshness_policy=$freshness,refresh_after_seconds=$refresh,description=$description,updated_at=$now WHERE id=$id";
         command.Parameters.AddWithValue("$id", relationTypeId);
         command.Parameters.AddWithValue("$name", input.CanonicalName);
-        command.Parameters.AddWithValue("$category", input.Category);
+        command.Parameters.AddWithValue("$category", category);
         command.Parameters.AddWithValue("$strength", input.AllowStrength ? 1 : 0);
         command.Parameters.AddWithValue("$inverse", (object?)input.InverseName ?? DBNull.Value);
         command.Parameters.AddWithValue("$freshness", Lower(input.FreshnessPolicy));
@@ -375,7 +379,7 @@ public sealed partial class KnowledgeStore
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = QuerySql + " WHERE ($entity IS NULL OR p.subject_id=$entity OR p.object_id=$entity) AND ($type IS NULL OR p.relation_type=$type) AND ($retracted=1 OR p.status<>'retracted') AND ($stale=1 OR p.status<>'stale') AND ($at IS NULL OR (p.valid_from IS NULL OR p.valid_from<=$at) AND (p.valid_to IS NULL OR p.valid_to>$at)) ORDER BY p.claim_id";
+        command.CommandText = QuerySql + " WHERE ($entity IS NULL OR p.subject_id=$entity OR p.object_id=$entity) AND ($type IS NULL OR p.relation_type=$type OR p.relation_type_id IN(SELECT relation_type_id FROM relation_type_aliases WHERE alias=$type)) AND ($retracted=1 OR p.status<>'retracted') AND ($stale=1 OR p.status<>'stale') AND ($at IS NULL OR (p.valid_from IS NULL OR p.valid_from<=$at) AND (p.valid_to IS NULL OR p.valid_to>$at)) ORDER BY p.claim_id";
         command.Parameters.AddWithValue("$entity", (object?)entityId ?? DBNull.Value);
         command.Parameters.AddWithValue("$type", (object?)(relationType == "canonical_of" ? "equals" : relationType) ?? DBNull.Value);
         command.Parameters.AddWithValue("$retracted", includeRetracted ? 1 : 0);

@@ -64,7 +64,7 @@ Kotodama reads all application settings from `C:\Kotodama\config\kotodama.json`;
 
 ## MCP tools
 
-`get_version`, `get_entity`, `get_knowledge_input`, `get_statement`, `search_entities`, `get_equivalent_entities`, `merge_similarity_groups`, `merge_namespace`, `create_entity`, `create_relation_type`, `update_relation_type`, `delete_relation_type`, `create_event`, `query_events`, `query_relations`, `query_claims`, `get_neighbors`, `get_knowledge_context`, `propose_claim`, `remember_knowledge`, `retract_claim`, `reactivate_claim`, `delete_claim`, `run_dream`, `create_tag`, `list_tags`, `rename_tag`, `add_tag_alias`, `merge_tags`, `set_knowledge_tags`, `query_tagged_inputs`, `query_tagged_statements`, and `query_tagged_claims` (33 tools). The two statement-named tools only return typed Protocol 2 migration errors.
+`get_version`, `get_entity`, `get_knowledge_input`, `get_statement`, `search_entities`, `get_equivalent_entities`, `merge_similarity_groups`, `merge_namespace`, `create_entity`, `list_relation_types`, `create_relation_type`, `update_relation_type`, `merge_relation_type`, `delete_relation_type`, `create_event`, `query_events`, `query_relations`, `query_claims`, `get_neighbors`, `get_knowledge_context`, `propose_claim`, `remember_knowledge`, `retract_claim`, `reactivate_claim`, `delete_claim`, `run_dream`, `create_tag`, `list_tags`, `rename_tag`, `add_tag_alias`, `merge_tags`, `set_knowledge_tags`, `query_tagged_inputs`, `query_tagged_statements`, and `query_tagged_claims` (35 tools). The two statement-named tools only return typed Protocol 2 migration errors.
 
 Optional `remember_knowledge.input.tags` atomically tags the text-free input and its claims. Tags support namespace-scoped Unicode normalization, exact AND/OR search, previewed bulk attachment, renaming, aliases, and ID-preserving merges. See the [tag contract and migration guide](KNOWLEDGE_TAGS.ja.md). `Kotodama call <tool> <arguments.json>` invokes the same tools through the running HTTP service; `call-help` prints usage.
 
@@ -78,14 +78,14 @@ The storage model preserves conflicting positive and negative claims, distinguis
 
 ### Current development MSI (user tray)
 
-The current source builds a user-scoped tray application. These instructions do not provide a public download link for that development package. Build `Kotodama-0.22.3-user-x64.msi` using [the development guide (Japanese)](DEVELOPMENT.ja.md#msi生成) or [the installer build guide](installer/README.md).
+The current source builds a user-scoped tray application. These instructions do not provide a public download link for that development package. Build `Kotodama-0.23.0-user-x64.msi` using [the development guide (Japanese)](DEVELOPMENT.ja.md#msi生成) or [the installer build guide](installer/README.md).
 
 The package installs under `C:\Kotodama`: `bin` holds executables, `config` the canonical settings file, `data` the SQLite database, and `logs` daily logs. Complete the initial folder permission setup and legacy service removal in [the installation guide (Japanese)](INSTALLATION.ja.md) first; that initial preparation requires administrator privileges.
 
 After preparation, install or update from a non-elevated PowerShell:
 
 ```powershell
-msiexec.exe /i "Kotodama-0.22.3-user-x64.msi" /norestart
+msiexec.exe /i "Kotodama-0.23.0-user-x64.msi" /norestart
 ```
 
 The per-user MSI registers `Kotodama.Tray.exe` in HKCU Run and the user PATH. The tray runs the HTTP server after logon and provides status, configuration, logs, restart, and exit. After an interactive install or update the MSI starts the tray automatically (pass `KOTODAMA_START_TRAY=0` to suppress; silent `/qn` installs do not start it). It does not run before sign-in or after sign-out. The MSI provisions `C:\Kotodama\config\kotodama.json` only when absent; upgrades and uninstall preserve that file and non-empty data directories.
