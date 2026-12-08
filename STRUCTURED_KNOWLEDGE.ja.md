@@ -7,7 +7,7 @@
 MCP引数は `input` オブジェクトです。`statement`、`entities`、`relations` を必須とします。従来の `input.text` のみの呼び出しはエラーになります。`namespace`、`confidence`、`source`、`observedAt`、`validFrom`、`validTo`、`event` は引き続き利用できます。`statement` は前後の空白を含めて保存します。
 
 - `entities`: `key`、`canonicalName`、任意の `className`（既定Entity）、`entityId`、`metadata`。1件を1つの固有名・名詞・短い名詞句・識別子へ分解します。文章、原文全体、`Statement`/`StatementRef` class、80文字超、空白区切り8語超、改行・文末記号・文末述語、`での`・`による`等の説明句を含む名称は拒否します。`key` は要求内で一意です。`entityId` 指定時は名称・class・namespaceが一致する既存Entityを参照します。未指定時は同一名称・class・namespaceを再利用します。既存Entityのmetadataは上書きしません。
-- `relations`: `subject`、`object`（entitiesのkey）、`relationType`、任意の `polarity`（Positive）、`confidence`（1）、`strength`。予約語彙以外のRelationTypeは事前に `create_relation_type` で登録します。
+- `relations`: `subject`、`object`（entitiesのkey）、`relationType`、任意の `polarity`（Positive）、`confidence`（1）、`strength`。予約語彙以外のRelationTypeは、まず `list_relation_types` で同じ意味の既存型（別名を含む）を探し、無い場合だけ固定カテゴリを付けて `create_relation_type` で登録します。
 - `tags`: 任意のタグ名配列。保存文と当該保存のClaimへ原子的に付与します。正規化、継承、検索・管理契約は[知識タグ仕様](KNOWLEDGE_TAGS.ja.md)を参照してください。
 - 概念数の目安は2件以上、関係は1件以上です。これは件数の強制ではなく、空配列時の再入力案内です。上限は概念100件・関係200件です。
 - どちらかが空なら、意図的ゼロ件の `reason` が必要です。非空の配列はその場合も保存対象です。両配列は `reason` があっても省略不可です。

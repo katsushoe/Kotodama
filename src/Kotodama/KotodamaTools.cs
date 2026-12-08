@@ -56,7 +56,7 @@ public sealed class KotodamaTools(KnowledgeStore store)
     }
 
     [McpServerTool(Name = "get_version"), Description("稼働中のKotodamaバージョンを返します。")]
-    public static object GetVersion() => new { name = "Kotodama", version = "0.22.3", protocolVersion = 2, schemaVersion = 2 };
+    public static object GetVersion() => new { name = "Kotodama", version = "0.23.0", protocolVersion = 2, schemaVersion = 2 };
 
     [McpServerTool(Name = "get_entity"), Description("IDでEntityを取得します。存在しない場合はnullです。")]
     public Task<EntityRecord?> GetEntity(long id, CancellationToken cancellationToken) => store.GetEntityAsync(id, cancellationToken);
@@ -112,10 +112,16 @@ public sealed class KotodamaTools(KnowledgeStore store)
     [McpServerTool(Name = "create_entity"), Description("原子的なEntityを登録します。canonicalNameは1つの固有名・名詞・短い名詞句・識別子に限定し、文章とStatement/StatementRef classは拒否します。SimilarityGroupはmetadataに固定JSON文字列 {\"threshold\":0.5} を指定します。原文はEntityやmetadataへ保存できません。")]
     public Task<EntityRecord> CreateEntity(EntityInput input, CancellationToken cancellationToken) => store.CreateEntityAsync(input, cancellationToken);
 
-    [McpServerTool(Name = "create_relation_type"), Description("RelationTypeと規則属性を登録します。")]
-    public Task<long> CreateRelationType(RelationTypeInput input, CancellationToken cancellationToken) => store.CreateRelationTypeAsync(input, cancellationToken);
+    [McpServerTool(Name = "list_relation_types", ReadOnly = true), Description("RelationTypeをID順で返します。名前・別名・説明の部分一致query、category、afterId、limit（1～500、既定200）で絞り込み、別名・Relation件数・Claim件数・予約型かを返します。新設前に必ず既存の型を探してください。")]
+    public Task<IReadOnlyList<RelationTypeRecord>> ListRelationTypes(string? query = null, string? category = null, long afterId = 0, int limit = 200, CancellationToken cancellationToken = default) => ValidateToolAsync(() => store.ListRelationTypesAsync(new(query, category, afterId, limit), cancellationToken));
 
-    [McpServerTool(Name = "update_relation_type"), Description("RelationTypeの名称と規則属性を更新します。")]
+    [McpServerTool(Name = "merge_relation_type"), Description("明示的な統合依頼時だけ使用します。sourceRelationTypeのRelationとClaimをtargetRelationTypeへ移し、同じ端点のRelationは1つにまとめ、sourceの名前と別名をtargetの別名として残してsourceを削除します。dryRun既定trueで件数と衝突を返し、実行はexpectedCount（試算のtotalAffected）必須です。向き違い・strength非対応などの衝突または件数相違時は何も変更しません。予約型は統合できません。")]
+    public Task<MergeRelationTypeResult> MergeRelationType(MergeRelationTypeInput input, CancellationToken cancellationToken) => ValidateToolAsync(() => store.MergeRelationTypeAsync(input, cancellationToken));
+
+    [McpServerTool(Name = "create_relation_type"), Description("RelationTypeと規則属性を登録します。先にlist_relation_typesで同じ意味の型がないか確認してください。categoryは固定語彙（classification, configuration, dependency, deployment, domain, identity, operations, organizational, project, provenance, release, security, semantic, social, spatial, state, structure, technical, temporal, verification）のいずれかです。")]
+    public Task<long> CreateRelationType(RelationTypeInput input, CancellationToken cancellationToken) => ValidateToolAsync(() => store.CreateRelationTypeAsync(input, cancellationToken));
+
+    [McpServerTool(Name = "update_relation_type"), Description("RelationTypeの名称と規則属性を更新します。categoryはcreate_relation_typeと同じ固定語彙です。")]
     public Task<OperationResult> UpdateRelationType(long relationTypeId, RelationTypeUpdate input, CancellationToken cancellationToken) => store.UpdateRelationTypeAsync(relationTypeId, input, cancellationToken);
 
     [McpServerTool(Name = "delete_relation_type"), Description("未使用のRelationTypeを物理削除します。")]

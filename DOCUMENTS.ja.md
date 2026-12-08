@@ -8,7 +8,7 @@
 | [CONFIG.ja.md](CONFIG.ja.md) | 唯一の設定ファイル、既定値、パス解決 |
 | [CONFIG.md](CONFIG.md) | 設定とMCPサーバーメニュー（英語） |
 | [ADR-0004](docs/decisions/ADR-0004-tray-server-process.ja.md) | 独立HTTPサーバープロセスとHealth・停止制御 |
-| [MCP_TOOLS.ja.md](MCP_TOOLS.ja.md) | 33個のMCP Tool、入力、出力、エラー |
+| [MCP_TOOLS.ja.md](MCP_TOOLS.ja.md) | 35個のMCP Tool、入力、出力、エラー |
 | [KNOWLEDGE_TAGS.ja.md](KNOWLEDGE_TAGS.ja.md) | 知識タグの設計、正規化、保存・検索・管理API、移行、CLI |
 | [STRUCTURED_KNOWLEDGE.ja.md](STRUCTURED_KNOWLEDGE.ja.md) | 構造化保存、類似・同値・グループの外部契約 |
 | [STRUCTURED_KNOWLEDGE_DESIGN.ja.md](STRUCTURED_KNOWLEDGE_DESIGN.ja.md) | 構造化拡張で正式採用した9項目の設計判断 |

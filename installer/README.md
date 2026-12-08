@@ -5,7 +5,7 @@ Build the self-contained Windows x64 tray application and per-user MSI with WiX 
 ```powershell
 dotnet publish src/Kotodama.Tray/Kotodama.Tray.csproj -c Release -r win-x64 --self-contained true -o artifacts/publish/user-win-x64
 $publishDir = (Resolve-Path artifacts/publish/user-win-x64).Path
-.tools/wix build installer/Package.wxs -arch x64 -d ProductVersion=0.22.3 -d PublishDir=$publishDir -o artifacts/release/Kotodama-0.22.3-user-x64.msi
+.tools/wix build installer/Package.wxs -arch x64 -d ProductVersion=0.23.0 -d PublishDir=$publishDir -o artifacts/release/Kotodama-0.23.0-user-x64.msi
 ```
 
 The per-user MSI installs to `C:\Kotodama`, registers the tray application in HKCU Run,

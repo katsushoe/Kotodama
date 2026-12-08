@@ -28,7 +28,7 @@ SIDは通常ユーザーのPowerShellで `[Security.Principal.WindowsIdentity]::
 次を通常ユーザーのPowerShellで実行します。管理者として起動しません。
 
 ```powershell
-msiexec.exe /i "Kotodama-0.22.3-user-x64.msi" /norestart
+msiexec.exe /i "Kotodama-0.23.0-user-x64.msi" /norestart
 ```
 
 MSIはユーザーのPATH、HKCU Runのログイン時起動、Codexおよび導入済みClaude Codeの接続設定とHooksを登録します。
