@@ -2,7 +2,7 @@
 
 [English](CONFIG.md) | [日本語](CONFIG.ja.md)
 
-Kotodama本体の設定ファイルは `C:\Kotodama\config\kotodama.json` だけです。起動時に必須で読み込みます。ファイルがない、JSONが不正、値が無効な場合は起動に失敗します。環境変数、カレントディレクトリ、実行ファイル隣接の設定ファイルによる上書きや探索は行いません。
+Kotodama本体の設定ファイルは `<インストール先>\config\kotodama.json` だけです。インストール先はMSIが `HKCU\Software\Akatsukisoft\Kotodama` の `InstallDirectory` に記録した場所で、記録がない場合（未インストールや0.23.1以前）は `C:\Kotodama` です。起動時に必須で読み込みます。ファイルがない、JSONが不正、値が無効な場合は起動に失敗します。環境変数、カレントディレクトリ、実行ファイル隣接の設定ファイルによる上書きや探索は行いません。
 
 MSIは設定ファイルの初期版をインストールします。アップグレード時は利用者が編集したファイルを上書きせず、アンインストール後も保持します。
 
@@ -10,8 +10,8 @@ MSIは設定ファイルの初期版をインストールします。アップ�
 
 | JSON名 | 型 | 既定値 | 説明 |
 |---|---|---|---|
-| `databasePath` | 文字列 | `C:\Kotodama\data\kotodama.db` | Knowledge GraphとMCP利用ログを保存するSQLite DB |
-| `logDirectory` | 文字列 | `C:\Kotodama\logs` | 日別ログの保存先 |
+| `databasePath` | 文字列 | `<インストール先>\data\kotodama.db` | Knowledge GraphとMCP利用ログを保存するSQLite DB。MSIの初期設定は `..\data\kotodama.db` |
+| `logDirectory` | 文字列 | `<インストール先>\logs` | 日別ログの保存先。MSIの初期設定は `..\logs` |
 | `dreamTempStore` | 文字列 | `Default` | dream一時領域の格納方式。`Default`、`Memory`、`File` |
 | `dreamIntervalSeconds` | 正の整数 | `3600` | 常駐HTTPサービスのdream実行間隔（秒） |
 | `transport` | 文字列 | `http` | `http`固定。stdioは0.18.0で廃止済み |

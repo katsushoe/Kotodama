@@ -2,14 +2,14 @@
 
 [English](CONFIG.md) | [日本語](CONFIG.ja.md)
 
-Kotodama reads only `C:\Kotodama\config\kotodama.json`. Startup fails if this required file is missing, invalid JSON, or contains invalid settings. Environment variables, the working directory, and adjacent files do not override it. MSI installs the initial file and preserves user changes during upgrade and uninstall.
+Kotodama reads only `<install directory>\config\kotodama.json`. The install directory is the `InstallDirectory` value that the MSI records under `HKCU\Software\Akatsukisoft\Kotodama`; without that value (not installed, or 0.23.1 and earlier) it is `C:\Kotodama`. Startup fails if this required file is missing, invalid JSON, or contains invalid settings. Environment variables, the working directory, and adjacent files do not override it. MSI installs the initial file and preserves user changes during upgrade and uninstall.
 
 ## Settings
 
 | JSON name | Type | Default | Meaning |
 |---|---|---|---|
-| `databasePath` | string | `C:\Kotodama\data\kotodama.db` | SQLite knowledge graph and MCP usage logs |
-| `logDirectory` | string | `C:\Kotodama\logs` | Daily logs |
+| `databasePath` | string | `<install directory>\data\kotodama.db` | SQLite knowledge graph and MCP usage logs. The MSI's initial file uses `..\data\kotodama.db` |
+| `logDirectory` | string | `<install directory>\logs` | Daily logs. The MSI's initial file uses `..\logs` |
 | `dreamTempStore` | string | `Default` | Dream staging: `Default`, `Memory`, `File` |
 | `dreamIntervalSeconds` | positive integer | `3600` | Dream execution interval in seconds |
 | `transport` | string | `http` | HTTP only; stdio was removed in 0.18.0 |

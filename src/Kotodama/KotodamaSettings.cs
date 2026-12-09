@@ -6,10 +6,11 @@ namespace Kotodama;
 /// <summary>Single application settings file for the Kotodama service.</summary>
 internal sealed record KotodamaSettings
 {
-    internal const string ConfigurationPath = @"C:\Kotodama\config\kotodama.json";
+    /// <summary>インストール先にある唯一の設定ファイルです。</summary>
+    internal static string ConfigurationPath => Path.Combine(InstallLocation.Directory, "config", "kotodama.json");
 
-    public string DatabasePath { get; init; } = @"C:\Kotodama\data\kotodama.db";
-    public string LogDirectory { get; init; } = @"C:\Kotodama\logs";
+    public string DatabasePath { get; init; } = Path.Combine(InstallLocation.Directory, "data", "kotodama.db");
+    public string LogDirectory { get; init; } = Path.Combine(InstallLocation.Directory, "logs");
     public DreamTempStore DreamTempStore { get; init; } = DreamTempStore.Default;
     public int DreamIntervalSeconds { get; init; } = 3600;
     public string Transport { get; init; } = "http";

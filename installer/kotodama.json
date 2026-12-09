@@ -1,6 +1,6 @@
 {
-  "databasePath": "C:\\Kotodama\\data\\kotodama.db",
-  "logDirectory": "C:\\Kotodama\\logs",
+  "databasePath": "..\\data\\kotodama.db",
+  "logDirectory": "..\\logs",
   "dreamTempStore": "Default",
   "dreamIntervalSeconds": 3600,
   "transport": "http",

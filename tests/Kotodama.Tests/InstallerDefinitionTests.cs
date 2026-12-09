@@ -38,7 +38,8 @@ public sealed class InstallerDefinitionTests
         document.Descendants(wix + "Package").Single().Attribute("Scope")?.Value.Should().Be("perUser");
         document.Descendants(wix + "ServiceInstall").Should().BeEmpty();
         document.Descendants(wix + "ServiceControl").Should().BeEmpty();
-        var startup = document.Descendants(wix + "RegistryValue").Single();
+        var startup = document.Descendants(wix + "RegistryValue")
+            .Single(element => ((string?)element.Attribute("Key"))?.EndsWith(@"CurrentVersion\Run") == true);
         startup.Attribute("Root")?.Value.Should().Be("HKCU");
         startup.Attribute("Key")?.Value.Should().EndWith(@"CurrentVersion\Run");
         startup.Attribute("Value")?.Value.Should().Contain("Kotodama.Tray.exe");
@@ -52,11 +53,58 @@ public sealed class InstallerDefinitionTests
         var wix = XNamespace.Get("http://wixtoolset.org/schemas/v4/wxs");
         var action = document.Descendants(wix + "CustomAction")
             .Single(element => (string?)element.Attribute("Id") == "StopTray");
-        action.Attribute("ExeCommand")?.Value.Should().Contain("Kotodama.Tray.exe").And.Contain("--stop");
+        action.Attribute("Property")?.Value.Should().Be("KOTODAMA_PREVIOUS_TRAY");
+        action.Attribute("ExeCommand")?.Value.Should().Be("--stop");
         action.Attribute("Impersonate")?.Value.Should().Be("yes");
         document.Descendants(wix + "Custom")
             .Single(element => (string?)element.Attribute("Action") == "StopTray")
             .Attribute("Before")?.Value.Should().Be("InstallValidate");
+    }
+
+    [Fact]
+    public void Package_WhenInstallDirectoryChanges_StopsTrayAtPreviousLocation()
+    {
+        var document = XDocument.Load(PackagePath);
+        var wix = XNamespace.Get("http://wixtoolset.org/schemas/v4/wxs");
+        document.Descendants(wix + "Property")
+            .Single(element => (string?)element.Attribute("Id") == "KOTODAMA_PREVIOUS_TRAY")
+            .Attribute("Value")?.Value.Should().Be(@"C:\Kotodama\bin\Kotodama.Tray.exe");
+        var search = document.Descendants(wix + "Property")
+            .Single(element => (string?)element.Attribute("Id") == "KOTODAMA_PREVIOUS_INSTALLFOLDER")
+            .Element(wix + "RegistrySearch")!;
+        search.Attribute("Root")?.Value.Should().Be("HKCU");
+        search.Attribute("Key")?.Value.Should().Be(InstallLocation.RegistryKeyPath);
+        search.Attribute("Name")?.Value.Should().Be(InstallLocation.RegistryValueName);
+        var setTray = document.Descendants(wix + "SetProperty")
+            .Single(element => (string?)element.Attribute("Id") == "KOTODAMA_PREVIOUS_TRAY");
+        setTray.Attribute("Value")?.Value.Should().Be(@"[KOTODAMA_PREVIOUS_INSTALLFOLDER]bin\Kotodama.Tray.exe");
+        setTray.Attribute("After")?.Value.Should().Be("AppSearch");
+    }
+
+    [Fact]
+    public void Package_RecordsInstallDirectoryAndReusesItForLaterInstalls()
+    {
+        var document = XDocument.Load(PackagePath);
+        var wix = XNamespace.Get("http://wixtoolset.org/schemas/v4/wxs");
+        XElement Value(string name) => document.Descendants(wix + "RegistryValue")
+            .Single(element => (string?)element.Attribute("Name") == name);
+
+        var current = Value(InstallLocation.RegistryValueName);
+        current.Attribute("Root")?.Value.Should().Be("HKCU");
+        current.Attribute("Key")?.Value.Should().Be(InstallLocation.RegistryKeyPath);
+        current.Attribute("Value")?.Value.Should().Be("[INSTALLFOLDER]");
+        current.Parent?.Attribute("Permanent").Should().BeNull();
+        var last = Value("LastInstallDirectory");
+        last.Attribute("Key")?.Value.Should().Be(InstallLocation.RegistryKeyPath);
+        last.Attribute("Value")?.Value.Should().Be("[INSTALLFOLDER]");
+        last.Parent?.Attribute("Permanent")?.Value.Should().Be("yes");
+        var reuse = document.Descendants(wix + "SetProperty")
+            .Single(element => (string?)element.Attribute("Id") == "INSTALLFOLDER");
+        reuse.Attribute("Value")?.Value.Should().Be("[KOTODAMA_LAST_INSTALLFOLDER]");
+        reuse.Attribute("Condition")?.Value.Should().Contain("NOT INSTALLFOLDER");
+        reuse.Attribute("Sequence")?.Value.Should().Be("both");
+        var features = document.Descendants(wix + "ComponentRef").Select(element => (string?)element.Attribute("Id"));
+        features.Should().Contain(["InstallLocation", "RememberInstallLocation"]);
     }
 
     [Fact]

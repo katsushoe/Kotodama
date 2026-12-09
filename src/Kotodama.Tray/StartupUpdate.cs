@@ -14,7 +14,7 @@ internal static class StartupUpdate
 
     internal static async Task<string?> DownloadAsync(ILogger logger, CancellationToken cancellationToken)
     {
-        var installDirectory = Path.GetFullPath(@"C:\Kotodama\bin").TrimEnd(Path.DirectorySeparatorChar);
+        var installDirectory = Path.GetFullPath(Path.Combine(InstallLocation.Directory, "bin")).TrimEnd(Path.DirectorySeparatorChar);
         if (!string.Equals(Path.GetFullPath(AppContext.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar), installDirectory, StringComparison.OrdinalIgnoreCase))
             return null;
 

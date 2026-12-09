@@ -3,9 +3,20 @@
            UpgradeCode="D9BDF128-B0DA-4EA1-AB1D-D813A9EF976D" Scope="perUser">
     <Property Id="ROOTDRIVE" Value="C:\" />
     <Property Id="KOTODAMA_START_TRAY" Value="1" />
+    <!-- INSTALLFOLDER を指定しない再インストール・更新・削除では、前回のインストール先を引き継ぎます。 -->
+    <Property Id="KOTODAMA_LAST_INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="LastInstallDirectory" Root="HKCU" Key="Software\Akatsukisoft\Kotodama" Name="LastInstallDirectory" Type="raw" />
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Value="[KOTODAMA_LAST_INSTALLFOLDER]" After="AppSearch" Sequence="both" Condition="NOT INSTALLFOLDER AND KOTODAMA_LAST_INSTALLFOLDER" />
+    <!-- 停止するトレイは移動前の場所にあります。記録がない0.23.1以前は従来の既定インストール先です。 -->
+    <Property Id="KOTODAMA_PREVIOUS_INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="PreviousInstallDirectory" Root="HKCU" Key="Software\Akatsukisoft\Kotodama" Name="InstallDirectory" Type="raw" />
+    </Property>
+    <Property Id="KOTODAMA_PREVIOUS_TRAY" Value="C:\Kotodama\bin\Kotodama.Tray.exe" />
+    <SetProperty Id="KOTODAMA_PREVIOUS_TRAY" Value="[KOTODAMA_PREVIOUS_INSTALLFOLDER]bin\Kotodama.Tray.exe" After="AppSearch" Sequence="both" Condition="KOTODAMA_PREVIOUS_INSTALLFOLDER" />
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Kotodama is already installed." Schedule="afterInstallInitialize" />
     <MediaTemplate EmbedCab="yes" />
-    <CustomAction Id="StopTray" Directory="BinFolder" ExeCommand="&quot;[BinFolder]Kotodama.Tray.exe&quot; --stop" Execute="immediate" Impersonate="yes" Return="check" />
+    <CustomAction Id="StopTray" Property="KOTODAMA_PREVIOUS_TRAY" ExeCommand="--stop" Execute="immediate" Impersonate="yes" Return="check" />
     <CustomAction Id="StartTray" Directory="BinFolder" ExeCommand="&quot;[BinFolder]Kotodama.Tray.exe&quot; --skip-startup-update" Execute="immediate" Impersonate="yes" Return="asyncNoWait" />
     <CustomAction Id="ConfigureClients" Directory="BinFolder" ExeCommand="&quot;[BinFolder]Kotodama.exe&quot; configure all" Execute="deferred" Impersonate="yes" Return="check" />
     <CustomAction Id="UnconfigureClients" Directory="BinFolder" ExeCommand="&quot;[BinFolder]Kotodama.exe&quot; unconfigure all" Execute="deferred" Impersonate="yes" Return="ignore" />
@@ -22,9 +33,18 @@
       <ComponentGroupRef Id="ApplicationFiles" />
       <ComponentRef Id="UserStartup" />
       <ComponentRef Id="KotodamaConfiguration" />
+      <ComponentRef Id="InstallLocation" />
+      <ComponentRef Id="RememberInstallLocation" />
     </Feature>
     <StandardDirectory Id="TARGETDIR">
       <Directory Id="INSTALLFOLDER" Name="Kotodama" ComponentGuidGenerationSeed="02B0CF9F-4C4F-4CF3-B119-5C779D0AAEE0">
+        <!-- アプリはこの値から設定ファイル <インストール先>\config\kotodama.json を決めます。 -->
+        <Component Id="InstallLocation" Guid="7E3A1C52-9B4D-4F6E-8A21-3C5D7E9F0B14">
+          <RegistryValue Root="HKCU" Key="Software\Akatsukisoft\Kotodama" Name="InstallDirectory" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+        </Component>
+        <Component Id="RememberInstallLocation" Guid="C4F82D19-6A3E-4B57-9D10-E2A6B8C3F475" Permanent="yes">
+          <RegistryValue Root="HKCU" Key="Software\Akatsukisoft\Kotodama" Name="LastInstallDirectory" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+        </Component>
         <Directory Id="BinFolder" Name="bin">
           <Component Id="UserStartup" Guid="4C24D1A5-FE93-4D8A-A452-32C7D712DC68">
             <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="Kotodama" Value="&quot;[BinFolder]Kotodama.Tray.exe&quot;" Type="string" KeyPath="yes" />
