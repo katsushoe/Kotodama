@@ -4,7 +4,7 @@
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>../../assets/kotodama.ico</ApplicationIcon>
-    <Version>0.23.0</Version>
+    <Version>0.23.1</Version>
     <Product>Kotodama</Product>
     <Company>Akatsukisoft</Company>
   </PropertyGroup>
