@@ -19,6 +19,7 @@ internal sealed partial class TrayContext
     private ToolStripMenuItem _config = null!;
     private ToolStripMenuItem _exit = null!;
     private System.Windows.Forms.Timer _startup = null!;
+    private System.Windows.Forms.Timer _statusPoll = null!;
 
     private void InitializeComponent()
     {
@@ -34,6 +35,7 @@ internal sealed partial class TrayContext
         _config = new ToolStripMenuItem();
         _exit = new ToolStripMenuItem();
         _startup = new System.Windows.Forms.Timer(_components);
+        _statusPoll = new System.Windows.Forms.Timer(_components);
         _icon = new NotifyIcon(_components);
         _status.Text = TrayText.Get("ServerUnknown");
         _status.Image = _serverMenu.Image = _led.For(ServerState.Unknown);
@@ -67,6 +69,7 @@ internal sealed partial class TrayContext
         _startup.Interval = 100;
         _startup.Tick += StartupTick;
         _startup.Start();
+        _statusPoll.Tick += StatusPollTick;
     }
 
 }

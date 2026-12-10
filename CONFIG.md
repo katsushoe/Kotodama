@@ -2,14 +2,14 @@
 
 [English](CONFIG.md) | [日本語](CONFIG.ja.md)
 
-Kotodama reads only `C:\Kotodama\config\kotodama.json`. Startup fails if this required file is missing, invalid JSON, or contains invalid settings. Environment variables, the working directory, and adjacent files do not override it. MSI installs the initial file and preserves user changes during upgrade and uninstall.
+Kotodama reads only `<install directory>\config\kotodama.json`. The install directory is the `InstallDirectory` value that the MSI records under `HKCU\Software\Akatsukisoft\Kotodama`; without that value (not installed, or 0.23.1 and earlier) it is `C:\Kotodama`. Startup fails if this required file is missing, invalid JSON, or contains invalid settings. Environment variables, the working directory, and adjacent files do not override it. MSI installs the initial file and preserves user changes during upgrade and uninstall.
 
 ## Settings
 
 | JSON name | Type | Default | Meaning |
 |---|---|---|---|
-| `databasePath` | string | `C:\Kotodama\data\kotodama.db` | SQLite knowledge graph and MCP usage logs |
-| `logDirectory` | string | `C:\Kotodama\logs` | Daily logs |
+| `databasePath` | string | `<install directory>\data\kotodama.db` | SQLite knowledge graph and MCP usage logs. The MSI's initial file uses `..\data\kotodama.db` |
+| `logDirectory` | string | `<install directory>\logs` | Daily logs. The MSI's initial file uses `..\logs` |
 | `dreamTempStore` | string | `Default` | Dream staging: `Default`, `Memory`, `File` |
 | `dreamIntervalSeconds` | positive integer | `3600` | Dream execution interval in seconds |
 | `transport` | string | `http` | HTTP only; stdio was removed in 0.18.0 |
@@ -35,7 +35,7 @@ The existing menu order is preserved. MCP server appears above the separator bef
 | Stopped | No matching process and no Health response | Gray RGB(150,150,150) |
 | Unknown | Not checked yet | The same gray as stopped |
 
-Health uses the configured `httpUrl` + `/health`. Missing/unreadable settings, invalid JSON, non-HTTP(S), and non-loopback URLs fall back to `http://127.0.0.1:39280/health` for status checks only; required startup validation is unchanged. Health times out after two seconds and returns only status and version without a token. Opening the submenu refreshes status. Check status also displays a balloon: information for running, warning otherwise.
+Health uses the configured `httpUrl` + `/health`. Missing/unreadable settings, invalid JSON, non-HTTP(S), and non-loopback URLs fall back to `http://127.0.0.1:39280/health` for status checks only; required startup validation is unchanged. Health times out after two seconds and returns only status and version without a token. Opening the submenu refreshes status. Check status also displays a balloon: information for running, warning otherwise. Without opening the menu, the tray also re-reads the status every 15 seconds and updates the icon and menu lamps when it changes. This periodic check shows no balloon, and its result is discarded while a start, stop, or check operation is running.
 
 The tray launches the adjacent `Kotodama.exe` as a separate HTTP host. It does not operate Task Scheduler or the legacy Windows service. Only processes whose full executable path matches are managed. Start is disabled while running and Stop while stopped. Startup polls Health every 0.5 seconds for up to 20 seconds and reports an error if readiness is not reached.
 

@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Include="../../src/Kotodama.Tray/StartupUpdate.cs" Link="StartupUpdate.cs" />
     <Content Include="../../installer/Package.wxs" Link="installer/Package.wxs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../installer/kotodama.json" Link="installer/kotodama.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../plugins/kotodama/.codex-plugin/plugin.json" Link="codex-plugin/plugin.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../plugins/kotodama/.mcp.json" Link="codex-plugin/.mcp.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../plugins/kotodama/assets/kotodama-curator.toml" Link="codex-plugin/assets/kotodama-curator.toml" CopyToOutputDirectory="PreserveNewest" />

@@ -79,6 +79,32 @@ public sealed class ServerMenuTests
     }
 
     [Fact]
+    public void StatusPoll_WhenStatusChanges_UpdatesLampsWithoutOpeningMenu()
+    {
+        OnUiThread(context =>
+        {
+            Assert.Equal((int)TrayContext.DefaultStatusPollInterval.TotalMilliseconds,
+                Field<System.Windows.Forms.Timer>(context, "_statusPoll").Interval);
+            Run(context, "PollStatusAsync");
+            Assert.Equal(ServerState.Stopped, Field<ServerStatus>(context, "_serverStatus").State);
+            Assert.Same(Field<TrayStatusIcons>(context, "_statusIcons").For(ServerState.Stopped), Field<NotifyIcon>(context, "_icon").Icon);
+            Assert.Equal(TrayContext.StatusText(new(ServerState.Stopped)), Field<ToolStripLabel>(context, "_status").Text);
+            Assert.True(Field<ToolStripMenuItem>(context, "_check").Enabled);
+        });
+    }
+
+    [Fact]
+    public void StatusPoll_WhenServerOperationRunning_KeepsCurrentStatus()
+    {
+        OnUiThread(context =>
+        {
+            typeof(TrayContext).GetField("_changingServer", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(context, true);
+            Run(context, "PollStatusAsync");
+            Assert.Equal(ServerState.Unknown, Field<ServerStatus>(context, "_serverStatus").State);
+        });
+    }
+
+    [Fact]
     public void Dispose_WhenApplicationAndOwnerBothDispose_DoesNotThrow()
     {
         OnUiThread(context => context.Dispose());
@@ -137,6 +163,15 @@ public sealed class ServerMenuTests
 
     private static T Field<T>(TrayContext context, string name) =>
         (T)typeof(TrayContext).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(context)!;
+
+    private static void Run(TrayContext context, string name)
+    {
+        var task = (Task)Invoke(context, name)!;
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!task.IsCompleted && DateTime.UtcNow < deadline) Application.DoEvents();
+        Assert.True(task.IsCompleted, name + " did not complete.");
+        task.GetAwaiter().GetResult();
+    }
 
     private static object? Invoke(TrayContext context, string name, params object[] args) =>
         typeof(TrayContext).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(context, args);
