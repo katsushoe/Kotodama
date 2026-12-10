@@ -35,6 +35,46 @@ public sealed class ClaudeHookConfigTests : IDisposable
     }
 
     [Fact]
+    public void Update_WhenExecutableMoved_ReplacesOldHookWithoutDuplicating()
+    {
+        var path = CreateSettings("{}");
+        ClaudeHookConfig.Update(path, ExecutablePath);
+
+        ClaudeHookConfig.Update(path, @"E:\Kotodama\bin\Kotodama.exe");
+
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        document.RootElement.GetProperty("hooks").GetProperty("UserPromptSubmit").GetArrayLength().Should().Be(1);
+        GetCommand(document, "UserPromptSubmit")
+            .Should().Be(ClaudeHookConfig.BuildCommand(@"E:\Kotodama\bin\Kotodama.exe", "user-prompt-submit"));
+    }
+
+    [Fact]
+    public void Update_WhenOldAndNewHooksBothExist_KeepsOnlyNewHookAndOtherHooks()
+    {
+        var oldCommand = ClaudeHookConfig.BuildCommand(ExecutablePath, "user-prompt-submit");
+        var newCommand = ClaudeHookConfig.BuildCommand(@"E:\Kotodama\bin\Kotodama.exe", "user-prompt-submit");
+        var path = CreateSettings($$"""
+            {
+              "hooks": {
+                "UserPromptSubmit": [
+                  { "hooks": [{ "type": "command", "command": {{JsonSerializer.Serialize(oldCommand)}} }] },
+                  { "hooks": [{ "type": "command", "command": "other-tool prompt" }] },
+                  { "hooks": [{ "type": "command", "command": {{JsonSerializer.Serialize(newCommand)}} }] }
+                ]
+              }
+            }
+            """);
+
+        ClaudeHookConfig.Update(path, @"E:\Kotodama\bin\Kotodama.exe");
+
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var commands = document.RootElement.GetProperty("hooks").GetProperty("UserPromptSubmit").EnumerateArray()
+            .SelectMany(matcher => matcher.GetProperty("hooks").EnumerateArray())
+            .Select(hook => hook.GetProperty("command").GetString()).ToArray();
+        commands.Should().BeEquivalentTo([newCommand, "other-tool prompt"]);
+    }
+
+    [Fact]
     public void Update_LegacyStopHook_RemovesOnlyKotodamaStopHook()
     {
         var legacyCommand = ClaudeHookConfig.BuildCommand(ExecutablePath, "stop");

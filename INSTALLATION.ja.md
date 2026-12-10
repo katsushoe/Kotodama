@@ -30,7 +30,7 @@ SIDは通常ユーザーのPowerShellで `[Security.Principal.WindowsIdentity]::
 次を通常ユーザーのPowerShellで実行します。管理者として起動しません。
 
 ```powershell
-msiexec.exe /i "Kotodama-0.23.2-user-x64.msi" /norestart
+msiexec.exe /i "Kotodama-0.23.3-user-x64.msi" /norestart
 ```
 
 MSIはユーザーのPATH、HKCU Runのログイン時起動、Codexおよび導入済みClaude Codeの接続設定とHooksを登録します。
@@ -43,7 +43,7 @@ Codex用プラグインの配布元は `plugins\kotodama` です。
 `C:\Kotodama` 以外へ導入する場合は、`INSTALLFOLDER` に絶対パスを指定します。利用者が書き込める場所を指定してください。
 
 ```powershell
-msiexec.exe /i "Kotodama-0.23.2-user-x64.msi" INSTALLFOLDER="E:\Kotodama\" /norestart
+msiexec.exe /i "Kotodama-0.23.3-user-x64.msi" INSTALLFOLDER="E:\Kotodama\" /norestart
 ```
 
 MSIはインストール先を `HKCU\Software\Akatsukisoft\Kotodama` に記録します。`InstallDirectory` はアプリが設定ファイルを探すための値で、アンインストールで削除します。`LastInstallDirectory` は削除せず、`INSTALLFOLDER` を指定しない次回の導入・更新（自動更新を含む）で同じ場所を使います。
