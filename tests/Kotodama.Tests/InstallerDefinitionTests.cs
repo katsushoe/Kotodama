@@ -146,6 +146,27 @@ public sealed class InstallerDefinitionTests
     }
 
     [Fact]
+    public void Package_WhenUpdatedWithUiOffSystemDrive_StopsOnceBeforeExecution()
+    {
+        var document = XDocument.Load(PackagePath);
+        var wix = XNamespace.Get("http://wixtoolset.org/schemas/v4/wxs");
+        var action = document.Descendants(wix + "CustomAction")
+            .Single(element => (string?)element.Attribute("Id") == "BlockInteractiveUpdateOffSystemDrive");
+        action.Attribute("Error")?.Value.Should().Contain("1926").And.Contain("/passive").And.Contain("[OriginalDatabase]");
+        var custom = document.Descendants(wix + "Custom")
+            .Single(element => (string?)element.Attribute("Action") == "BlockInteractiveUpdateOffSystemDrive");
+        custom.Parent?.Name.Should().Be(wix + "InstallUISequence");
+        custom.Attribute("After")?.Value.Should().Be("CostFinalize");
+        custom.Attribute("Condition")?.Value.Should()
+            .Contain("Installed OR WIX_UPGRADE_DETECTED")
+            .And.Contain("NOT REMOVE~=\"ALL\"")
+            .And.Contain("NOT (INSTALLFOLDER ~<< WindowsVolume)")
+            .And.Contain("NOT KOTODAMA_ALLOW_INTERACTIVE_UPDATE");
+        document.Descendants(wix + "InstallExecuteSequence").Descendants(wix + "Custom")
+            .Should().NotContain(element => (string?)element.Attribute("Action") == "BlockInteractiveUpdateOffSystemDrive");
+    }
+
+    [Fact]
     public void InstallScript_WhenUpdatingFromTray_SuppressesInstallerTrayStart()
     {
         StartupUpdate.InstallScript.Should().Contain("'KOTODAMA_START_TRAY=0'")
