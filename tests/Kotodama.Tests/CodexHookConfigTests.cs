@@ -43,6 +43,55 @@ public sealed class CodexHookConfigTests : IDisposable
     }
 
     [Fact]
+    public void Update_WhenExecutableMoved_RetargetsKotodamaHooksAndKeepsTheirSettings()
+    {
+        var path = CreateSettings("{}");
+        CodexHookConfig.Update(path, @"C:\Kotodama\bin\Kotodama.exe");
+        var json = File.ReadAllText(path).Replace("\"timeout\": 10", "\"timeout\": 30");
+        File.WriteAllText(path, json);
+
+        CodexHookConfig.Update(path, @"E:\Kotodama\bin\Kotodama.exe");
+
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        foreach (var (eventName, argument) in new[] { ("UserPromptSubmit", "user-prompt-submit"), ("Stop", "stop") })
+        {
+            var matchers = document.RootElement.GetProperty("hooks").GetProperty(eventName);
+            matchers.GetArrayLength().Should().Be(1);
+            var hook = matchers[0].GetProperty("hooks")[0];
+            var expected = CodexHookConfig.BuildCommand(@"E:\Kotodama\bin\Kotodama.exe", argument);
+            hook.GetProperty("command").GetString().Should().Be(expected);
+            hook.GetProperty("commandWindows").GetString().Should().Be(expected);
+            hook.GetProperty("timeout").GetInt32().Should().Be(30);
+        }
+        File.ReadAllText(path).Should().NotContain(@"C:\\Kotodama");
+    }
+
+    [Fact]
+    public void Update_WhenDuplicateKotodamaHooksExist_KeepsOneAndOtherHooks()
+    {
+        var oldCommand = CodexHookConfig.BuildCommand(@"C:\Kotodama\bin\Kotodama.exe", "stop");
+        var newCommand = CodexHookConfig.BuildCommand(@"E:\Kotodama\bin\Kotodama.exe", "stop");
+        var path = CreateSettings($$"""
+            {
+              "hooks": {
+                "Stop": [
+                  { "hooks": [{ "type": "command", "command": {{JsonSerializer.Serialize(oldCommand)}} }, { "type": "command", "command": "other-tool stop" }] },
+                  { "hooks": [{ "type": "command", "command": {{JsonSerializer.Serialize(newCommand)}} }] }
+                ]
+              }
+            }
+            """);
+
+        CodexHookConfig.Update(path, @"E:\Kotodama\bin\Kotodama.exe");
+
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var commands = document.RootElement.GetProperty("hooks").GetProperty("Stop").EnumerateArray()
+            .SelectMany(matcher => matcher.GetProperty("hooks").EnumerateArray())
+            .Select(hook => hook.GetProperty("command").GetString()).ToArray();
+        commands.Should().BeEquivalentTo([newCommand, "other-tool stop"]);
+    }
+
+    [Fact]
     public void Remove_MixedHooks_RemovesOnlyKotodamaHooks()
     {
         var path = CreateSettings("""

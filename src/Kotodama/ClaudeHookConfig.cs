@@ -51,7 +51,8 @@ internal static class ClaudeHookConfig
     {
         var matchers = hooks[eventName] as JsonArray ?? new JsonArray();
         hooks[eventName] = matchers;
-        if (ContainsCommand(matchers, command)) return;
+        // インストール先が変わっても古い実行ファイルを指すHookを残さないよう、既存のKotodama Hookを置き換えます。
+        if (RetargetKotodamaHooks(matchers, command)) return;
 
         matchers.Add(new JsonObject
         {
@@ -67,10 +68,28 @@ internal static class ClaudeHookConfig
         });
     }
 
-    private static bool ContainsCommand(JsonArray matchers, string command) =>
-        matchers.OfType<JsonObject>()
-            .SelectMany(matcher => (matcher["hooks"] as JsonArray)?.OfType<JsonObject>() ?? [])
-            .Any(hook => string.Equals(hook["command"]?.GetValue<string>(), command, StringComparison.Ordinal));
+    /// <summary>既存のKotodama Hookを1件だけ残してコマンドを置き換えます。1件でも残した場合はtrueを返します。</summary>
+    private static bool RetargetKotodamaHooks(JsonArray matchers, string command)
+    {
+        var kept = false;
+        foreach (var matcher in matchers.OfType<JsonObject>().ToArray())
+        {
+            if (matcher["hooks"] is not JsonArray commands) continue;
+            foreach (var hook in commands.OfType<JsonObject>().Where(IsKotodamaHook).ToArray())
+            {
+                if (kept) commands.Remove(hook);
+                else
+                {
+                    hook["command"] = command;
+                    kept = true;
+                }
+            }
+
+            if (commands.Count == 0) matchers.Remove(matcher);
+        }
+
+        return kept;
+    }
 
     private static void RemoveHook(JsonObject hooks, string eventName)
     {

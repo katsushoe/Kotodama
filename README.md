@@ -78,14 +78,14 @@ The storage model preserves conflicting positive and negative claims, distinguis
 
 ### Current development MSI (user tray)
 
-The current source builds a user-scoped tray application. These instructions do not provide a public download link for that development package. Build `Kotodama-0.23.2-user-x64.msi` using [the development guide (Japanese)](DEVELOPMENT.ja.md#msi生成) or [the installer build guide](installer/README.md).
+The current source builds a user-scoped tray application. These instructions do not provide a public download link for that development package. Build `Kotodama-0.23.3-user-x64.msi` using [the development guide (Japanese)](DEVELOPMENT.ja.md#msi生成) or [the installer build guide](installer/README.md).
 
 The package installs under `C:\Kotodama` by default; pass `INSTALLFOLDER="<absolute path>\"` to msiexec to choose another directory: `bin` holds executables, `config` the canonical settings file, `data` the SQLite database, and `logs` daily logs. Complete the initial folder permission setup and legacy service removal in [the installation guide (Japanese)](INSTALLATION.ja.md) first; that initial preparation requires administrator privileges.
 
 After preparation, install or update from a non-elevated PowerShell:
 
 ```powershell
-msiexec.exe /i "Kotodama-0.23.2-user-x64.msi" /norestart
+msiexec.exe /i "Kotodama-0.23.3-user-x64.msi" /norestart
 ```
 
 The per-user MSI registers `Kotodama.Tray.exe` in HKCU Run and the user PATH. The tray runs the HTTP server after logon and provides status, configuration, logs, restart, and exit. After an interactive install or update the MSI starts the tray automatically (pass `KOTODAMA_START_TRAY=0` to suppress; silent `/qn` installs do not start it). It does not run before sign-in or after sign-out. The MSI provisions `C:\Kotodama\config\kotodama.json` only when absent; upgrades and uninstall preserve that file and non-empty data directories.

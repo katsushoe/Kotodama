@@ -50,7 +50,8 @@ internal static class CodexHookConfig
     {
         var matchers = hooks[eventName] as JsonArray ?? new JsonArray();
         hooks[eventName] = matchers;
-        if (ContainsKotodamaHook(matchers)) return;
+        // インストール先が変わっても古い実行ファイルを指すHookを残さないよう、既存のKotodama Hookを置き換えます。
+        if (RetargetKotodamaHooks(matchers, command)) return;
 
         matchers.Add(new JsonObject
         {
@@ -68,10 +69,29 @@ internal static class CodexHookConfig
         });
     }
 
-    private static bool ContainsKotodamaHook(JsonArray matchers) =>
-        matchers.OfType<JsonObject>()
-            .SelectMany(matcher => (matcher["hooks"] as JsonArray)?.OfType<JsonObject>() ?? [])
-            .Any(IsKotodamaHook);
+    /// <summary>既存のKotodama Hookを1件だけ残してコマンドを置き換えます。1件でも残した場合はtrueを返します。</summary>
+    private static bool RetargetKotodamaHooks(JsonArray matchers, string command)
+    {
+        var kept = false;
+        foreach (var matcher in matchers.OfType<JsonObject>().ToArray())
+        {
+            if (matcher["hooks"] is not JsonArray commands) continue;
+            foreach (var hook in commands.OfType<JsonObject>().Where(IsKotodamaHook).ToArray())
+            {
+                if (kept) commands.Remove(hook);
+                else
+                {
+                    hook["command"] = command;
+                    hook["commandWindows"] = command;
+                    kept = true;
+                }
+            }
+
+            if (commands.Count == 0) matchers.Remove(matcher);
+        }
+
+        return kept;
+    }
 
     private static void RemoveHook(JsonObject hooks, string eventName)
     {
