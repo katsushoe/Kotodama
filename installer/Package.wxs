@@ -16,6 +16,8 @@
     <SetProperty Id="KOTODAMA_PREVIOUS_TRAY" Value="[KOTODAMA_PREVIOUS_INSTALLFOLDER]bin\Kotodama.Tray.exe" After="AppSearch" Sequence="both" Condition="KOTODAMA_PREVIOUS_INSTALLFOLDER" />
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Kotodama is already installed." Schedule="afterInstallInitialize" />
     <MediaTemplate EmbedCab="yes" />
+    <!-- システムドライブ以外への画面ありの更新・修復では、Windows Installerがファイルごとにエラー1926を出すため、実行前に1回だけ案内して中止します。/passive・/qn（自動更新を含む）はUIシーケンスを通らないため対象外です。 -->
+    <CustomAction Id="BlockInteractiveUpdateOffSystemDrive" Error="Kotodama is installed on a drive other than the system drive ([INSTALLFOLDER]). An interactive update or repair there makes Windows Installer show error 1926 for every file, so this installer has stopped without changing anything. Run the same MSI with /passive instead: msiexec /i &quot;[OriginalDatabase]&quot; /passive /norestart  Then start [INSTALLFOLDER]bin\Kotodama.Tray.exe." />
     <CustomAction Id="StopTray" Property="KOTODAMA_PREVIOUS_TRAY" ExeCommand="--stop" Execute="immediate" Impersonate="yes" Return="check" />
     <CustomAction Id="StartTray" Directory="BinFolder" ExeCommand="&quot;[BinFolder]Kotodama.Tray.exe&quot; --skip-startup-update" Execute="immediate" Impersonate="yes" Return="asyncNoWait" />
     <CustomAction Id="ConfigureClients" Directory="BinFolder" ExeCommand="&quot;[BinFolder]Kotodama.exe&quot; configure all" Execute="deferred" Impersonate="yes" Return="check" />
@@ -27,6 +29,7 @@
     </InstallExecuteSequence>
     <!-- 実行シーケンスはサービス側で動き、起動したトレイが利用者のデスクトップに出ないため、UI付き導入のクライアント側で起動します。 -->
     <InstallUISequence>
+      <Custom Action="BlockInteractiveUpdateOffSystemDrive" After="CostFinalize" Condition="(Installed OR WIX_UPGRADE_DETECTED) AND NOT REMOVE~=&quot;ALL&quot; AND INSTALLFOLDER AND NOT (INSTALLFOLDER ~&lt;&lt; WindowsVolume) AND NOT KOTODAMA_ALLOW_INTERACTIVE_UPDATE" />
       <Custom Action="StartTray" After="ExecuteAction" Condition="NOT REMOVE~=&quot;ALL&quot; AND KOTODAMA_START_TRAY=&quot;1&quot;" />
     </InstallUISequence>
     <Feature Id="ProductFeature" Title="Kotodama" Level="1">
