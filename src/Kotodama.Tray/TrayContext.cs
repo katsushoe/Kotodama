@@ -45,7 +45,10 @@ internal sealed partial class TrayContext : ApplicationContext
         {
             if (!_changingServer && !_closing)
             {
-                _startup.Stop();
+                // 終了に失敗しても次の停止要求を受け付けられるよう、タイマーは止めずに要求だけを消費します。
+                // 停止要求の後はサーバーを起動しません。
+                _shutdownRequested = false;
+                _started = true;
                 ExitClicked(sender, e);
             }
             return;
@@ -66,8 +69,7 @@ internal sealed partial class TrayContext : ApplicationContext
             if (installer is null || _closing || _changingServer) return;
             _closing = true;
             _menu.Enabled = false;
-            if ((await _controller.StopAsync(_lifetime.Token)).State != ServerState.Stopped)
-                throw new InvalidOperationException("The HTTP server could not be stopped for update.");
+            await EnsureServerStoppedAsync("update");
             StartupUpdate.LaunchInstaller(installer, _settings.LogDirectory);
             ExitThread();
         }
@@ -229,8 +231,7 @@ internal sealed partial class TrayContext : ApplicationContext
         _menu.Enabled = false;
         try
         {
-            var status = await _controller.StopAsync(_lifetime.Token);
-            if (status.State != ServerState.Stopped) throw new InvalidOperationException("The server did not stop.");
+            await EnsureServerStoppedAsync("exit");
             ExitThread();
         }
         catch (Exception exception)
@@ -241,6 +242,20 @@ internal sealed partial class TrayContext : ApplicationContext
             SetStatus(new(ServerState.Error));
             Notify(TrayText.Get("ServerOperationFailed"), false);
         }
+    }
+
+    /// <summary>
+    /// 終了・更新の前にサーバーを止めます。Healthが停止を示さなくても、このインストール先のサーバープロセスが
+    /// 残っていなければ続行します（同じポートで別のプロセスが応答している場合など）。
+    /// </summary>
+    private async Task EnsureServerStoppedAsync(string purpose)
+    {
+        var status = await _controller.StopAsync(_lifetime.Token);
+        if (status.State == ServerState.Stopped) return;
+        if (await _controller.IsProcessRunningAsync(_lifetime.Token))
+            throw new InvalidOperationException($"The server did not stop (state: {status.State}).");
+        _logger.LogWarning("[Tray] The server process has exited, but Health reported {State}. Continuing with {Purpose}.",
+            status.State, purpose);
     }
 
     internal static string StatusText(ServerStatus status) => status.State == ServerState.Running
