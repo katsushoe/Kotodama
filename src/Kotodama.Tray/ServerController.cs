@@ -92,6 +92,10 @@ internal sealed class ServerController : IDisposable
         }
     }
 
+    /// <summary>このインストール先のサーバープロセスが残っているかを返します。</summary>
+    internal Task<bool> IsProcessRunningAsync(CancellationToken cancellationToken = default) =>
+        _process.IsRunningAsync(cancellationToken);
+
     internal async Task<ServerStatus> StartAsync(CancellationToken cancellationToken = default)
     {
         if (Interlocked.CompareExchange(ref _operating, 1, 0) != 0)

@@ -137,7 +137,55 @@ public sealed class ServerMenuTests
         preview.Save(Path.Combine(output, "preview.png"), ImageFormat.Png);
     }
 
-    private static void OnUiThread(Action<TrayContext> check)
+    [Fact]
+    public void StopRequest_WhenExitFails_KeepsTrayAndHandlesNextRequest()
+    {
+        var process = new FakeProcessControl { Running = true, StopAction = _ => Task.CompletedTask };
+        OnUiThread(context =>
+        {
+            var startup = Field<System.Windows.Forms.Timer>(context, "_startup");
+            startup.Start();
+            RequestStop(context);
+            WaitUntil(() => !Field<bool>(context, "_closing") && Field<ToolStripMenuItem>(context, "_exit").Enabled);
+            Assert.Equal(ServerState.Error, Field<ServerStatus>(context, "_serverStatus").State);
+            Assert.True(startup.Enabled, "The stop signal must still be watched after a failed exit.");
+            Assert.True(Field<bool>(context, "_started"), "A stop request must not start the server afterwards.");
+            Assert.Equal(0, process.Starts);
+
+            process.StopAction = null;
+            RequestStop(context);
+            WaitUntil(() => !process.Running && Field<bool>(context, "_closing"));
+        }, process);
+    }
+
+    [Fact]
+    public void Exit_WhenHealthStillAnswersButOwnProcessExited_Exits()
+    {
+        var process = new FakeProcessControl { Running = true };
+        using var http = new HttpClient(new ProbeHandler((_, _) => Task.FromResult(
+            new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{\"status\":\"ok\"}") })));
+        OnUiThread(context =>
+        {
+            Invoke(context, "ExitClicked", null!, EventArgs.Empty);
+            WaitUntil(() => !process.Running && Field<bool>(context, "_closing"));
+            Assert.False(Field<ContextMenuStrip>(context, "_menu").Enabled);
+        }, process, http);
+    }
+
+    private static void RequestStop(TrayContext context)
+    {
+        typeof(TrayContext).GetField("_shutdownRequested", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(context, true);
+        Invoke(context, "StartupTick", null!, EventArgs.Empty);
+    }
+
+    private static void WaitUntil(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition() && DateTime.UtcNow < deadline) Application.DoEvents();
+        Assert.True(condition(), "The expected state was not reached.");
+    }
+
+    private static void OnUiThread(Action<TrayContext> check, FakeProcessControl? process = null, HttpClient? health = null)
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -145,9 +193,9 @@ public sealed class ServerMenuTests
             try
             {
                 SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
-                using var http = new HttpClient(new ProbeHandler((_, _) => throw new HttpRequestException()));
+                using var refused = new HttpClient(new ProbeHandler((_, _) => throw new HttpRequestException()));
                 using var controller = new ServerController("unused.exe", "missing.json", NullLogger.Instance,
-                    http, new FakeProcessControl());
+                    health ?? refused, process ?? new FakeProcessControl(), stopTimeout: TimeSpan.FromSeconds(2));
                 using var context = new TrayContext(new KotodamaSettings(), NullLogger.Instance, true, controller);
                 Field<System.Windows.Forms.Timer>(context, "_startup").Stop();
                 check(context);
