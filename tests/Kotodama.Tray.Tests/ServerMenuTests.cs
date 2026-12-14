@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Windows.Forms;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -23,7 +24,7 @@ public sealed class ServerMenuTests
         var state = (ServerState)stateValue;
         OnUiThread(context =>
         {
-            Invoke(context, "SetStatus", new ServerStatus(state, "1.2.3"));
+            Invoke(context, "SetStatus", new ServerStatus(state, "1.2.3"), "test");
             var status = Field<ToolStripLabel>(context, "_status");
             var parent = Field<ToolStripMenuItem>(context, "_serverMenu");
             Assert.False(status.CanSelect);
@@ -71,7 +72,7 @@ public sealed class ServerMenuTests
         OnUiThread(context =>
         {
             typeof(TrayContext).GetField("_changingServer", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(context, true);
-            Invoke(context, "SetStatus", new ServerStatus(ServerState.Running));
+            Invoke(context, "SetStatus", new ServerStatus(ServerState.Running), "test");
             Assert.False(Field<ToolStripMenuItem>(context, "_start").Enabled);
             Assert.False(Field<ToolStripMenuItem>(context, "_stopServer").Enabled);
             Assert.False(Field<ToolStripMenuItem>(context, "_exit").Enabled);
@@ -91,6 +92,39 @@ public sealed class ServerMenuTests
             Assert.Equal(TrayContext.StatusText(new(ServerState.Stopped)), Field<ToolStripLabel>(context, "_status").Text);
             Assert.True(Field<ToolStripMenuItem>(context, "_check").Enabled);
         });
+    }
+
+    [Fact]
+    public void StatusPoll_WhenStatusChanges_LogsTransitionWithSource()
+    {
+        var logger = new ListLogger();
+        OnUiThread(context =>
+        {
+            Run(context, "PollStatusAsync");
+            Run(context, "PollStatusAsync");
+        }, logger: logger);
+        Assert.Equal(["[Tray] Status changed from Unknown to Stopped (poll)."], logger.Messages);
+    }
+
+    [Fact]
+    public void StatusPoll_WhenChangeIsDiscarded_LogsReason()
+    {
+        // 定期確認の応答待ちの間に利用者の操作が始まった場合を再現します。
+        var logger = new ListLogger();
+        TrayContext? current = null;
+        using var health = new HttpClient(new ProbeHandler((_, _) =>
+        {
+            typeof(TrayContext).GetField("_changingServer", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(current, true);
+            throw new HttpRequestException();
+        }));
+        OnUiThread(context =>
+        {
+            current = context;
+            Run(context, "PollStatusAsync");
+            Assert.Equal(ServerState.Unknown, Field<ServerStatus>(context, "_serverStatus").State);
+        }, health: health, logger: logger);
+        var message = Assert.Single(logger.Messages);
+        Assert.Equal("[Tray] Periodic status check found Stopped, but discarded it (closing: False, changing: True, superseded: False).", message);
     }
 
     [Fact]
@@ -185,7 +219,8 @@ public sealed class ServerMenuTests
         Assert.True(condition(), "The expected state was not reached.");
     }
 
-    private static void OnUiThread(Action<TrayContext> check, FakeProcessControl? process = null, HttpClient? health = null)
+    private static void OnUiThread(Action<TrayContext> check, FakeProcessControl? process = null, HttpClient? health = null,
+        ILogger? logger = null)
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -196,7 +231,7 @@ public sealed class ServerMenuTests
                 using var refused = new HttpClient(new ProbeHandler((_, _) => throw new HttpRequestException()));
                 using var controller = new ServerController("unused.exe", "missing.json", NullLogger.Instance,
                     health ?? refused, process ?? new FakeProcessControl(), stopTimeout: TimeSpan.FromSeconds(2));
-                using var context = new TrayContext(new KotodamaSettings(), NullLogger.Instance, true, controller);
+                using var context = new TrayContext(new KotodamaSettings(), logger ?? NullLogger.Instance, true, controller);
                 Field<System.Windows.Forms.Timer>(context, "_startup").Stop();
                 check(context);
             }
@@ -223,4 +258,19 @@ public sealed class ServerMenuTests
 
     private static object? Invoke(TrayContext context, string name, params object[] args) =>
         typeof(TrayContext).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(context, args);
+}
+
+/// <summary>Information以上のログ本文を記録するテスト用ロガーです。</summary>
+internal sealed class ListLogger : ILogger
+{
+    private readonly List<string> _messages = [];
+    internal IReadOnlyList<string> Messages { get { lock (_messages) return [.. _messages]; } }
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Information;
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+        Func<TState, Exception?, string> formatter)
+    {
+        if (!IsEnabled(logLevel)) return;
+        lock (_messages) _messages.Add(formatter(state, exception));
+    }
 }

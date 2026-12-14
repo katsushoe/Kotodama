@@ -109,9 +109,16 @@ internal sealed partial class TrayContext : ApplicationContext
         try
         {
             var status = await _controller.GetStatusAsync(_lifetime.Token);
-            if (_closing || _changingServer || revision != _statusRevision || status == _serverStatus) return;
+            if (status == _serverStatus) return;
+            if (_closing || _changingServer || revision != _statusRevision)
+            {
+                // 表示が古いまま残る原因を調べられるよう、変化を検出したのに反映しなかったことを残します。
+                _logger.LogInformation("[Tray] Periodic status check found {State}, but discarded it (closing: {Closing}, changing: {Changing}, superseded: {Superseded}).",
+                    Describe(status), _closing, _changingServer, revision != _statusRevision);
+                return;
+            }
             _statusRevision++;
-            SetStatus(status);
+            SetStatus(status, "poll");
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception exception) { _logger.LogError(exception, "[Tray] Periodic status check failed."); }
@@ -128,7 +135,7 @@ internal sealed partial class TrayContext : ApplicationContext
         {
             var status = await _controller.GetStatusAsync(_lifetime.Token);
             if (_closing || _changingServer) return;
-            SetStatus(status);
+            SetStatus(status, notify ? "check" : "menu");
             if (notify) Notify(StatusText(status), status.State == ServerState.Running);
         }
         catch (OperationCanceledException) when (_closing) { }
@@ -137,7 +144,7 @@ internal sealed partial class TrayContext : ApplicationContext
             _logger.LogError(exception, "[Tray] Status check failed.");
             if (!_closing && !_changingServer)
             {
-                SetStatus(new(ServerState.Error));
+                SetStatus(new(ServerState.Error), notify ? "check" : "menu");
                 if (notify) Notify(StatusText(_serverStatus), false);
             }
         }
@@ -161,7 +168,7 @@ internal sealed partial class TrayContext : ApplicationContext
             var status = start ? await _controller.StartAsync(_lifetime.Token)
                 : await _controller.StopAsync(_lifetime.Token);
             if (_closing) return;
-            SetStatus(status);
+            SetStatus(status, start ? "start" : "stop");
             var success = status.State == (start ? ServerState.Running : ServerState.Stopped);
             ExitCode = success ? 0 : 1;
             if (notify) Notify(success ? TrayText.Get(start ? "StartSucceeded" : "StopSucceeded")
@@ -174,7 +181,7 @@ internal sealed partial class TrayContext : ApplicationContext
             ExitCode = 1;
             if (!_closing)
             {
-                SetStatus(new(ServerState.Error));
+                SetStatus(new(ServerState.Error), start ? "start" : "stop");
                 if (notify) Notify(TrayText.Get("ServerOperationFailed"), false);
             }
         }
@@ -239,7 +246,7 @@ internal sealed partial class TrayContext : ApplicationContext
             _logger.LogError(exception, "[Tray] Exit failed.");
             _closing = false;
             _menu.Enabled = true;
-            SetStatus(new(ServerState.Error));
+            SetStatus(new(ServerState.Error), "exit");
             Notify(TrayText.Get("ServerOperationFailed"), false);
         }
     }
@@ -263,8 +270,14 @@ internal sealed partial class TrayContext : ApplicationContext
             : string.Format(TrayText.Get("ServerRunningVersion"), status.Version)
         : TrayText.Get("Server" + status.State);
 
-    private void SetStatus(ServerStatus status)
+    /// <summary>
+    /// 状態をメニューとアイコンへ反映します。状態が変わった時は、変化前後と契機（poll、menu、check、start、stop、exit）をログへ残します。
+    /// </summary>
+    private void SetStatus(ServerStatus status, string source)
     {
+        if (status != _serverStatus)
+            _logger.LogInformation("[Tray] Status changed from {Previous} to {Current} ({Source}).",
+                Describe(_serverStatus), Describe(status), source);
         _serverStatus = status;
         _status.Text = StatusText(status);
         _status.Image = _serverMenu.Image = _led.For(status.State);
@@ -273,6 +286,9 @@ internal sealed partial class TrayContext : ApplicationContext
         _icon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
         UpdateServerCommands();
     }
+
+    private static string Describe(ServerStatus status) =>
+        string.IsNullOrWhiteSpace(status.Version) ? status.State.ToString() : $"{status.State} {status.Version}";
 
     private void Notify(string message, bool success) => _icon.ShowBalloonTip(5000, "Kotodama", message,
         success ? ToolTipIcon.Info : ToolTipIcon.Warning);
