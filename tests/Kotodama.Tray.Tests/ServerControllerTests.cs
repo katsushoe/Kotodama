@@ -165,6 +165,61 @@ public sealed class ServerControllerTests
     }
 
     [Fact]
+    public async Task ProcessControl_CountsOnlyTheServerAndNotHookProcesses()
+    {
+        // テスト出力先のKotodama.exeを使い、インストール済みサーバーには触れません。
+        var executable = Path.Combine(AppContext.BaseDirectory, "Kotodama.exe");
+        var control = new ServerProcessControl(executable, NullLogger.Instance);
+        // 標準入力を開いたままにして、フックのプロセスを動かし続けます。
+        using var hook = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(executable)
+        {
+            ArgumentList = { "hook", "claude", "user-prompt-submit" },
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        })!;
+        try
+        {
+            Assert.False(hook.HasExited);
+            Assert.False(await control.IsRunningAsync(CancellationToken.None));
+            Assert.Null(ServerShutdown.ReadProcessId(executable));
+
+            var root = Path.Combine(Path.GetTempPath(), $"kotodama-process-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(root);
+            var config = Path.Combine(root, "kotodama.json");
+            await File.WriteAllTextAsync(config, "{}");
+            try
+            {
+                var host = ServerShutdown.RunAsync([], new KotodamaSettings
+                {
+                    SourcePath = config,
+                    DatabasePath = Path.Combine(root, "test.db"),
+                    LogDirectory = Path.Combine(root, "logs"),
+                    HttpUrl = "http://127.0.0.1:0",
+                    DreamTempStore = DreamTempStore.Memory,
+                });
+                Assert.True(await control.IsRunningAsync(CancellationToken.None));
+                Assert.Equal(Environment.ProcessId, ServerShutdown.ReadProcessId(executable));
+                using (var signal = EventWaitHandle.OpenExisting(ServerShutdown.SignalName(executable))) signal.Set();
+                Assert.Equal(0, await host.WaitAsync(TimeSpan.FromSeconds(15)));
+                Assert.False(await control.IsRunningAsync(CancellationToken.None));
+                Assert.Null(ServerShutdown.ReadProcessId(executable));
+                Assert.False(hook.HasExited);
+            }
+            finally
+            {
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                Directory.Delete(root, recursive: true);
+            }
+        }
+        finally
+        {
+            if (!hook.HasExited) hook.Kill();
+        }
+    }
+
+    [Fact]
     public void ProcessPath_DoesNotMatchOtherInstallation()
     {
         var expected = Path.Combine(Path.GetTempPath(), "install-a", "Kotodama.exe");
