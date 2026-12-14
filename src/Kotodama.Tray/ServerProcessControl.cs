@@ -16,12 +16,12 @@ internal sealed class ServerProcessControl(string serverPath, ILogger logger) : 
     internal static bool MatchesPath(string? candidate, string expected) => candidate is not null &&
         string.Equals(Path.GetFullPath(candidate), Path.GetFullPath(expected), StringComparison.OrdinalIgnoreCase);
 
-    public Task<bool> IsRunningAsync(CancellationToken cancellationToken) => Task.Run(() =>
-    {
-        var processes = FindProcesses();
-        try { return processes.Count > 0; }
-        finally { foreach (var process in processes) process.Dispose(); }
-    }, cancellationToken);
+    /// <summary>
+    /// サーバーとして動いているかを、サーバーだけが作る停止イベントの有無で判定します。
+    /// 同じ実行ファイルで動くフックやコマンド（hook、call等）は数えません。
+    /// </summary>
+    public Task<bool> IsRunningAsync(CancellationToken cancellationToken) =>
+        Task.Run(() => ServerShutdown.IsRunning(serverPath), cancellationToken);
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.Run(() =>
     {
@@ -35,6 +35,7 @@ internal sealed class ServerProcessControl(string serverPath, ILogger logger) : 
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
+        var processId = ServerShutdown.ReadProcessId(serverPath);
         await Task.Run(() =>
         {
             try
@@ -50,14 +51,17 @@ internal sealed class ServerProcessControl(string serverPath, ILogger logger) : 
         var deadline = Stopwatch.StartNew();
         while (deadline.Elapsed < TimeSpan.FromSeconds(10)
             && await IsRunningAsync(cancellationToken)) await Task.Delay(250, cancellationToken);
-        var remaining = await Task.Run(FindProcesses, cancellationToken);
+        // 停止イベントが消えた後も、ファイルを解放し終えるまでサーバープロセスの終了を待ちます。
+        while (deadline.Elapsed < TimeSpan.FromSeconds(10) && processId is { } id
+            && await Task.Run(() => IsServerProcessAlive(id), cancellationToken)) await Task.Delay(250, cancellationToken);
+        var remaining = await Task.Run(() => FindServerProcesses(processId), cancellationToken);
         try
         {
             foreach (var process in remaining)
             {
                 try
                 {
-                    // フルパスで確認したサーバーだけを終了し、子プロセスへは波及させません。
+                    // サーバーと確認したプロセスだけを終了し、フック等の同じ実行ファイルや子プロセスへは波及させません。
                     process.Kill();
                     await process.WaitForExitAsync(cancellationToken).WaitAsync(TimeSpan.FromSeconds(2), cancellationToken);
                 }
@@ -69,6 +73,44 @@ internal sealed class ServerProcessControl(string serverPath, ILogger logger) : 
         }
         finally { foreach (var process in remaining) process.Dispose(); }
         if (await IsRunningAsync(cancellationToken)) throw new TimeoutException("The server did not stop.");
+    }
+
+    private bool IsServerProcessAlive(int processId)
+    {
+        using var process = OpenServerProcess(processId);
+        return process is not null;
+    }
+
+    /// <summary>
+    /// 強制終了の対象を返します。サーバーが公開したプロセスIDがあれば、そのプロセスだけを対象にします。
+    /// 公開しない旧版のサーバーが動いている場合だけ、同じパスの全プロセスを対象にします。
+    /// </summary>
+    private List<Process> FindServerProcesses(int? processId)
+    {
+        if (processId is { } id)
+        {
+            var process = OpenServerProcess(id);
+            return process is null ? [] : [process];
+        }
+        return ServerShutdown.IsRunning(serverPath) ? FindProcesses() : [];
+    }
+
+    /// <summary>指定IDのプロセスが動いていて、このインストール先の実行ファイルであれば返します。</summary>
+    private Process? OpenServerProcess(int processId)
+    {
+        Process process;
+        try { process = Process.GetProcessById(processId); }
+        catch (ArgumentException) { return null; }
+        try
+        {
+            if (!process.HasExited && MatchesPath(process.MainModule?.FileName, serverPath)) return process;
+        }
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
+        {
+            logger.LogDebug(exception, "[Tray] Could not inspect the published server process.");
+        }
+        process.Dispose();
+        return null;
     }
 
     private List<Process> FindProcesses()
