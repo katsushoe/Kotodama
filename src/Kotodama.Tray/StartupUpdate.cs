@@ -115,7 +115,10 @@ internal static class StartupUpdate
         return output.ToArray();
     }
 
-    /// <summary>トレイ停止を待ってMSIを無人実行し、結果にかかわらずトレイを再起動する更新スクリプト。</summary>
+    /// <summary>
+    /// トレイ停止を待ってMSIを無人実行し、MSIの終了後に結果にかかわらずトレイを再起動する更新スクリプト。
+    /// 10分を超えたMSIは記録を残して待ち続け、4時間を超えた場合だけ、適用途中のファイルで起動しないよう再起動を見送ります。
+    /// </summary>
     internal const string InstallScript = """
         param([int]$OwnerId, [string]$Installer, [string]$Tray, [string]$Log)
         $ErrorActionPreference = 'Stop'
@@ -125,7 +128,10 @@ internal static class StartupUpdate
             if (Get-Process -Id $OwnerId -ErrorAction SilentlyContinue) { throw 'Tray did not stop.' }
             $args = @('/i', ('"' + $Installer + '"'), '/qn', '/norestart', 'KOTODAMA_START_TRAY=0', '/l*v', ('"' + $Log + '"'))
             $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList $args -PassThru -WindowStyle Hidden
-            if (-not $process.WaitForExit(600000)) { $restart = $false; throw 'Installer timed out; its outcome is unknown.' }
+            if (-not $process.WaitForExit(600000)) {
+                "Installer is still running after 10 minutes; waiting for it to finish." | Out-File -LiteralPath ($Log + '.slow.txt') -Encoding utf8
+                if (-not $process.WaitForExit(14400000)) { $restart = $false; throw 'Installer did not finish within 4 hours; its outcome is unknown.' }
+            }
             if ($process.ExitCode -notin @(0, 3010)) { throw "Installer failed with exit code $($process.ExitCode)." }
         } catch {
             $_ | Out-File -LiteralPath ($Log + '.error.txt') -Encoding utf8
