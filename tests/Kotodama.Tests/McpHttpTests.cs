@@ -100,7 +100,7 @@ public sealed class McpHttpTests : IAsyncLifetime
     {
         var result = await _client.CallToolAsync("get_version", cancellationToken: CancellationToken.None);
 
-        GetResponseJson(result).Should().Contain("Kotodama").And.Contain("0.23.7").And.Contain("protocolVersion");
+        GetResponseJson(result).Should().Contain("Kotodama").And.Contain("0.23.8").And.Contain("protocolVersion");
     }
 
     [Fact]
