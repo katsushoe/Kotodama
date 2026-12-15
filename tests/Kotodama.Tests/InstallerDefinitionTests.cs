@@ -172,4 +172,17 @@ public sealed class InstallerDefinitionTests
         StartupUpdate.InstallScript.Should().Contain("'KOTODAMA_START_TRAY=0'")
             .And.Contain("'--skip-startup-update'");
     }
+
+    [Fact]
+    public void InstallScript_WhenInstallerIsSlow_WaitsForItAndStillRestartsTheTray()
+    {
+        var script = StartupUpdate.InstallScript;
+        var slow = script.IndexOf("WaitForExit(600000)", StringComparison.Ordinal);
+        var limit = script.IndexOf("WaitForExit(14400000)", StringComparison.Ordinal);
+
+        slow.Should().BeGreaterThan(0);
+        limit.Should().BeGreaterThan(slow);
+        script.IndexOf("$restart = $false", StringComparison.Ordinal).Should().BeGreaterThan(limit);
+        script.Should().Contain("'.slow.txt'");
+    }
 }
