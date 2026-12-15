@@ -126,7 +126,7 @@ internal static class StartupUpdate
         try {
             Wait-Process -Id $OwnerId -Timeout 60 -ErrorAction SilentlyContinue
             if (Get-Process -Id $OwnerId -ErrorAction SilentlyContinue) { throw 'Tray did not stop.' }
-            $args = @('/i', ('"' + $Installer + '"'), '/qn', '/norestart', 'KOTODAMA_START_TRAY=0', '/l*v', ('"' + $Log + '"'))
+            $args = @('/i', ('"' + $Installer + '"'), '/qn', '/norestart', 'KOTODAMA_START_TRAY=0', 'MSIRESTARTMANAGERCONTROL=Disable', '/l*v', ('"' + $Log + '"'))
             $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList $args -PassThru -WindowStyle Hidden
             if (-not $process.WaitForExit(600000)) {
                 "Installer is still running after 10 minutes; waiting for it to finish." | Out-File -LiteralPath ($Log + '.slow.txt') -Encoding utf8

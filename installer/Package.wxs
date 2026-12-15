@@ -3,6 +3,9 @@
            UpgradeCode="D9BDF128-B0DA-4EA1-AB1D-D813A9EF976D" Scope="perUser">
     <Property Id="ROOTDRIVE" Value="C:\" />
     <Property Id="KOTODAMA_START_TRAY" Value="1" />
+    <!-- トレイとサーバーはStopTrayで先に止めます。Restart Managerは同名の.NETランタイムを読み込む他のアプリを
+         使用中と誤判定し、高負荷時に数十分かかったため使いません。 -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
     <!-- INSTALLFOLDER を指定しない再インストール・更新・削除では、前回のインストール先を引き継ぎます。 -->
     <Property Id="KOTODAMA_LAST_INSTALLFOLDER" Secure="yes">
       <RegistrySearch Id="LastInstallDirectory" Root="HKCU" Key="Software\Akatsukisoft\Kotodama" Name="LastInstallDirectory" Type="raw" />
