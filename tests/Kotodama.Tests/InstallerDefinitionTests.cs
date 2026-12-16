@@ -174,6 +174,17 @@ public sealed class InstallerDefinitionTests
     }
 
     [Fact]
+    public void RestartManager_WhenInstallingOrUpdating_IsDisabled()
+    {
+        var document = XDocument.Load(PackagePath);
+        var wix = XNamespace.Get("http://wixtoolset.org/schemas/v4/wxs");
+        document.Descendants(wix + "Property")
+            .Single(element => (string?)element.Attribute("Id") == "MSIRESTARTMANAGERCONTROL")
+            .Attribute("Value")?.Value.Should().Be("Disable");
+        StartupUpdate.InstallScript.Should().Contain("'MSIRESTARTMANAGERCONTROL=Disable'");
+    }
+
+    [Fact]
     public void InstallScript_WhenInstallerIsSlow_WaitsForItAndStillRestartsTheTray()
     {
         var script = StartupUpdate.InstallScript;
