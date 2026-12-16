@@ -1,6 +1,6 @@
 # MCP Tool仕様
 
-KotodamaはStreamable HTTP Transport（`http://127.0.0.1:39280/mcp`）で35個のToolを提供します。プロパティ名はJSONではcamelCaseを使用します。
+KotodamaはStreamable HTTP Transport（`http://127.0.0.1:39280/mcp`）で36個のToolを提供します。プロパティ名はJSONではcamelCaseを使用します。
 
 知識タグの8個のTool、`remember_knowledge.input.tags`、エラー、移行、サービス接続CLIの契約は[知識タグ仕様](KNOWLEDGE_TAGS.ja.md)を参照してください。
 
@@ -12,6 +12,7 @@ KotodamaはStreamable HTTP Transport（`http://127.0.0.1:39280/mcp`）で35個�
 - `delete_relation_type`: 未使用のRelationTypeを物理削除します。使用中は`in_use`を返します。
 - `merge_relation_type`: 明示的な統合依頼時だけ使用します。`input.sourceRelationType`のRelationとClaimを`input.targetRelationType`へ移し、targetに同じ主語・目的語（対称型は同じ組）のRelationがあればClaimをそちらへ付け替えて1つにまとめます。sourceの正規名と別名はtargetの別名として残り、`propose_claim`・`query_claims`・`remember_knowledge`で旧名を使い続けられます。最後にsourceを削除します。`dryRun`既定trueで`relationsMoved`、`relationsMerged`、`claimsMoved`、`aliasesMoved`（旧名1件を含む）、`totalAffected`、`conflicts`を返します。実行は`dryRun=false`と`expectedCount`（試算の`totalAffected`）が必須です。向きの不一致（`directionality_mismatch`）と、strength付きClaimをstrength非対応の型へ移す場合（`strength_not_allowed`）は`applied=false`で何も変更しません。予約型（`similar_to`、`equals`/`canonical_of`、`member_of`）は統合できません。全処理を1トランザクションで行い、外部キーとClaim検索投影を検査します。
 - `merge_namespace`: 明示的な統合依頼時だけ使用します。`input.sourceNamespace`のEntity・知識入力・タグを`input.targetNamespace`へ移します。targetに同名・同classのEntityが1件ある場合は、Relation、語彙、Claimの認識主体、Source作成者、Eventの参照を付け替えてsource側を削除します。`dryRun`既定trueで移動・統合件数、`totalAffected`、衝突を返します。実行は`dryRun=false`と`expectedCount`（試算の`totalAffected`）が必須です。衝突（target候補が複数、Event本体どうしの統合、タグ名の重複）がある場合は`applied=false`で何も変更せず、件数が試算と異なる場合は入力エラーで拒否します。全処理を1トランザクションで行い、外部キーとClaim検索投影の整合を検査します。
+- `move_knowledge_inputs`: 明示的な振り分け依頼時だけ使用します。`input.sourceNamespace`の知識入力のうち`input.inputIds`（1～1000件、すべてsourceにあること）と、その入力由来のClaim・Relation・語彙・Event・タグ付与を`input.targetNamespace`へ移します。移す対象だけが参照するEntityは移し、targetに同名・同classのEntityが1件あれば統合します。移さない知識からも参照されるEntityはsourceに残し、targetの同名Entityを使うか、なければ複製します。移さないClaimも持つRelationは分け、targetに同じ型・端点のRelationがあればClaimをそちらへまとめます。タグはtargetの同名タグへ付け替え、なければ別名ごと複製します。`dryRun`既定trueで、入力・Claim・Entity（移動・統合・再利用・複製）・Relation（分割・統合）・タグの件数、`totalAffected`、衝突を返します。実行は`dryRun=false`と`expectedCount`（試算の`totalAffected`）が必須です。衝突（target候補が複数、移せないEvent本体、source外のEntity）がある場合は`applied=false`で何も変更せず、件数が試算と異なる場合は入力エラーで拒否します。全処理を1トランザクションで行い、外部キー、Claim検索投影、移した知識がすべてtargetにあることを検査します。
 
 ## Server InstructionsとPrompt
 
