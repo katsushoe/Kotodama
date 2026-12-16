@@ -42,6 +42,9 @@ public sealed class KotodamaTools(KnowledgeStore store)
     [McpServerTool(Name = "merge_namespace"), Description("明示的な統合依頼時だけ使用します。sourceNamespaceのEntity・知識入力・タグをtargetNamespaceへ移し、同名・同classのEntityは参照を付け替えて統合します。dryRun既定trueで件数と衝突を返し、実行はexpectedCount（試算のtotalAffected）必須です。衝突または件数相違時は何も変更しません。")]
     public Task<MergeNamespaceResult> MergeNamespace(MergeNamespaceInput input, CancellationToken cancellationToken) => ValidateToolAsync(() => store.MergeNamespaceAsync(input, cancellationToken));
 
+    [McpServerTool(Name = "move_knowledge_inputs"), Description("明示的な振り分け依頼時だけ使用します。sourceNamespaceの指定inputIds（1～1000件）と、その入力由来のClaim・Relation・Entity・タグ付与をtargetNamespaceへ移します。移す対象だけが使うEntityは移し、targetに同名・同classがあれば統合します。他の知識からも使われるEntityは元に残し、targetの同名Entityを使うか複製します。dryRun既定trueで件数と衝突を返し、実行はexpectedCount（試算のtotalAffected）必須です。衝突または件数相違時は何も変更しません。")]
+    public Task<MoveKnowledgeInputsResult> MoveKnowledgeInputs(MoveKnowledgeInputsInput input, CancellationToken cancellationToken) => ValidateToolAsync(() => store.MoveKnowledgeInputsAsync(input, cancellationToken));
+
     private static async Task<T> ValidateToolAsync<T>(Func<Task<T>> operation)
     {
         try
