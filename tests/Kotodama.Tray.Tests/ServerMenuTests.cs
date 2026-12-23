@@ -128,6 +128,63 @@ public sealed class ServerMenuTests
     }
 
     [Fact]
+    public void StatusPoll_WhenHealthFailsTwiceInARow_ShowsNotResponding()
+    {
+        var logger = new ListLogger();
+        using var health = Health(true, false, false);
+        OnUiThread(context =>
+        {
+            Run(context, "PollStatusAsync");
+            Run(context, "PollStatusAsync");
+            Assert.Equal(ServerState.Running, Field<ServerStatus>(context, "_serverStatus").State);
+            Assert.Same(Field<TrayStatusIcons>(context, "_statusIcons").For(ServerState.Running), Field<NotifyIcon>(context, "_icon").Icon);
+            Run(context, "PollStatusAsync");
+            Assert.Equal(ServerState.NotResponding, Field<ServerStatus>(context, "_serverStatus").State);
+        }, new FakeProcessControl { Running = true }, health, logger);
+        Assert.Equal(["[Tray] Status changed from Unknown to Running (poll).",
+            "[Tray] Health did not respond; keeping Running until the next periodic check.",
+            "[Tray] Status changed from Running to NotResponding (poll)."], logger.Messages);
+    }
+
+    [Fact]
+    public void StatusPoll_WhenHealthRecoversBetweenFailures_KeepsRunning()
+    {
+        using var health = Health(true, false, true, false);
+        OnUiThread(context =>
+        {
+            for (var index = 0; index < 4; index++) Run(context, "PollStatusAsync");
+            Assert.Equal(ServerState.Running, Field<ServerStatus>(context, "_serverStatus").State);
+        }, new FakeProcessControl { Running = true }, health);
+    }
+
+    [Theory]
+    [InlineData(true, "Running")]
+    [InlineData(false, "NotResponding")]
+    public void MenuRefresh_WhenHealthFailsOnce_ChecksAgainImmediately(bool secondAnswers, string expected)
+    {
+        using var health = Health(false, secondAnswers);
+        OnUiThread(context =>
+        {
+            Run(context, "RefreshStatusAsync", false);
+            Assert.Equal(expected, Field<ServerStatus>(context, "_serverStatus").State.ToString());
+        }, new FakeProcessControl { Running = true }, health);
+    }
+
+    [Fact]
+    public void StatusPoll_AfterServerOperation_CountsFailuresFromZero()
+    {
+        using var health = Health(true, false, true, false);
+        OnUiThread(context =>
+        {
+            Run(context, "PollStatusAsync");
+            Run(context, "PollStatusAsync");
+            Run(context, "OperateAsync", true, false);
+            Run(context, "PollStatusAsync");
+            Assert.Equal(ServerState.Running, Field<ServerStatus>(context, "_serverStatus").State);
+        }, new FakeProcessControl { Running = true }, health);
+    }
+
+    [Fact]
     public void StatusPoll_WhenServerOperationRunning_KeepsCurrentStatus()
     {
         OnUiThread(context =>
@@ -187,8 +244,11 @@ public sealed class ServerMenuTests
             Assert.Equal(0, process.Starts);
 
             process.StopAction = null;
+            var exited = false;
+            context.ThreadExit += (_, _) => exited = true;
             RequestStop(context);
-            WaitUntil(() => !process.Running && Field<bool>(context, "_closing"));
+            WaitUntil(() => exited);
+            Assert.False(process.Running);
         }, process);
     }
 
@@ -200,10 +260,36 @@ public sealed class ServerMenuTests
             new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{\"status\":\"ok\"}") })));
         OnUiThread(context =>
         {
+            var exited = false;
+            context.ThreadExit += (_, _) => exited = true;
             Invoke(context, "ExitClicked", null!, EventArgs.Empty);
-            WaitUntil(() => !process.Running && Field<bool>(context, "_closing"));
+            WaitUntil(() => exited);
+            Assert.False(process.Running);
             Assert.False(Field<ContextMenuStrip>(context, "_menu").Enabled);
         }, process, http);
+    }
+
+    [Fact]
+    public void Exit_WhenDisposedWhileStopping_DoesNotTouchDisposedIcon()
+    {
+        var logger = new ListLogger();
+        var process = new FakeProcessControl { Running = true, StopAction = token => Task.Delay(Timeout.Infinite, token) };
+        OnUiThread(context =>
+        {
+            Invoke(context, "ExitClicked", null!, EventArgs.Empty);
+            context.Dispose();
+            WaitUntil(() => logger.Messages.Count > 0);
+        }, process, logger: logger);
+        Assert.Equal(["[Tray] The tray was disposed before the exit completed."], logger.Messages);
+    }
+
+    /// <summary>呼び出しごとに、指定した順で正常応答（true）か無応答（false）を返すHealthです。</summary>
+    private static HttpClient Health(params bool[] answers)
+    {
+        var next = 0;
+        return new(new ProbeHandler((_, _) => answers[next++]
+            ? Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{\"status\":\"ok\"}") })
+            : throw new HttpRequestException()));
     }
 
     private static void RequestStop(TrayContext context)
@@ -247,9 +333,9 @@ public sealed class ServerMenuTests
     private static T Field<T>(TrayContext context, string name) =>
         (T)typeof(TrayContext).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(context)!;
 
-    private static void Run(TrayContext context, string name)
+    private static void Run(TrayContext context, string name, params object[] args)
     {
-        var task = (Task)Invoke(context, name)!;
+        var task = (Task)Invoke(context, name, args)!;
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (!task.IsCompleted && DateTime.UtcNow < deadline) Application.DoEvents();
         Assert.True(task.IsCompleted, name + " did not complete.");

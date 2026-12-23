@@ -56,6 +56,19 @@ public sealed class ServerControllerTests
     }
 
     [Fact]
+    public async Task SlowSettingsRead_DoesNotConsumeHealthTimeout()
+    {
+        using var http = new HttpClient(new ProbeHandler((_, _) => Task.FromResult(Response())));
+        using var controller = new ServerController("unused.exe", "missing.json", NullLogger.Instance, http,
+            new FakeProcessControl { Running = true }, resolveHealthUri: () =>
+            {
+                Thread.Sleep(TimeSpan.FromSeconds(2.5));
+                return new Uri("http://127.0.0.1:39280/health");
+            });
+        Assert.Equal(ServerState.Running, (await controller.GetStatusAsync()).State);
+    }
+
+    [Fact]
     public async Task UnhealthyResponse_IsErrorEvenWithoutProcess()
     {
         using var http = new HttpClient(new ProbeHandler((_, _) => Task.FromResult(Response(HttpStatusCode.ServiceUnavailable))));
