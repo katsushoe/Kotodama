@@ -88,7 +88,7 @@ After preparation, install or update from a non-elevated PowerShell:
 msiexec.exe /i "Kotodama-0.24.0-user-x64.msi" /norestart
 ```
 
-The per-user MSI registers `Kotodama.Tray.exe` in HKCU Run and the user PATH. The tray runs the HTTP server after logon and provides status, configuration, logs, restart, and exit. After an interactive install or update the MSI starts the tray automatically (pass `KOTODAMA_START_TRAY=0` to suppress; silent `/qn` installs do not start it). It does not run before sign-in or after sign-out. The MSI provisions `C:\Kotodama\config\kotodama.json` only when absent; upgrades and uninstall preserve that file and non-empty data directories.
+The per-user MSI registers a Task Scheduler logon task for `Kotodama.Tray.exe` and the user PATH. The tray runs the HTTP server after logon and provides status, configuration, logs, restart, and exit. After an interactive install or update the MSI starts the tray automatically (pass `KOTODAMA_START_TRAY=0` to suppress; silent `/qn` installs do not start it). It does not run before sign-in or after sign-out. The MSI provisions `C:\Kotodama\config\kotodama.json` only when absent; upgrades and uninstall preserve that file and non-empty data directories.
 
 ### Published legacy MSI (0.20.0, Windows service)
 

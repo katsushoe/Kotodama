@@ -35,7 +35,7 @@ $publishDir = (Resolve-Path artifacts/publish/user-win-x64).Path
   -o artifacts/release/Kotodama-0.24.0-user-x64.msi
 ```
 
-生成先に`Kotodama.Tray.exe`、`Kotodama.exe`、`codex/kotodama-curator.toml`が含まれることを確認します。MSIはHKCU Runへログイン時起動を登録します。初回の保存先権限の設定と旧サービス版からの移行は[Windowsインストール](INSTALLATION.ja.md)を参照してください。初回準備後のMSI導入・更新は通常ユーザー権限で行います。
+生成先に`Kotodama.Tray.exe`、`Kotodama.exe`、`codex/kotodama-curator.toml`が含まれることを確認します。MSIは `Kotodama.exe configure all` でログイン時起動をタスクスケジューラへ登録します。初回の保存先権限の設定と旧サービス版からの移行は[Windowsインストール](INSTALLATION.ja.md)を参照してください。初回準備後のMSI導入・更新は通常ユーザー権限で行います。
 
 ## 使い捨て環境でのインストール検証
 
@@ -45,7 +45,7 @@ Windows Sandboxの中で、MSIの導入・更新・削除を検証します。�
 .\tools\InstallSandbox\Start-InstallSandbox.ps1 -Msi <新しいMSI> -PreviousMsi <更新元のMSI>
 ```
 
-`-PreviousMsi`を省くと新規導入だけを検証します。`-KeepOpen`で検証後もSandboxを閉じずに残します。結果とMSIログは`artifacts/install-sandbox/<日時>/out`に残ります。Sandboxの利用者は管理者のため、通常ユーザー権限での動作と再ログイン時の自動起動は、この検証では確認できません。
+`-PreviousMsi`を省くと新規導入だけを検証します。`-KeepOpen`で検証後もSandboxを閉じずに残します。結果とMSIログは`artifacts/install-sandbox/<日時>/out`に残ります。Sandboxの利用者は管理者のため、通常ユーザー権限での動作は、この検証では確認できません。ログイン時起動のタスクは手動で実行して確かめますが、実際の再ログインは行いません。
 
 ## Portable ZIP生成
 
@@ -55,7 +55,7 @@ Windows Sandboxの中で、MSIの導入・更新・削除を検証します。�
 python -c "import shutil; shutil.make_archive('artifacts/release/Kotodama-0.24.0-user-win-x64', 'zip', 'artifacts/publish/user-win-x64')"
 ```
 
-ZIPのトレイ起動は`Kotodama.Tray.exe`、単独のHTTP起動は`Kotodama.exe --http`です。同時に起動しないでください。どちらも`C:\Kotodama\config\kotodama.json`を必要とするため、展開前後に[初回準備](INSTALLATION.ja.md#保存先と初回準備)を行います。ZIP自身はPATH、ログイン時起動、AIクライアント設定を登録しません。
+ZIPのトレイ起動は`Kotodama.Tray.exe`、単独のHTTP起動は`Kotodama.exe --http`です。同時に起動しないでください。どちらも`C:\Kotodama\config\kotodama.json`を必要とするため、展開前後に[初回準備](INSTALLATION.ja.md#保存先と初回準備)を行います。ZIP自身はPATH、ログイン時起動、AIクライアント設定を登録しません（`Kotodama.exe configure all` を実行すると、ログイン時起動とAIクライアント設定を登録します）。
 
 Claude Desktop Extension（DXT）は0.18.0で廃止しました。KotodamaのMCPサーバーはStreamable HTTP専用です。
 

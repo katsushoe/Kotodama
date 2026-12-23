@@ -33,8 +33,9 @@ SIDは通常ユーザーのPowerShellで `[Security.Principal.WindowsIdentity]::
 msiexec.exe /i "Kotodama-0.24.0-user-x64.msi" /norestart
 ```
 
-MSIはユーザーのPATH、HKCU Runのログイン時起動、Codexおよび導入済みClaude Codeの接続設定とHooksを登録します。
+MSIはユーザーのPATH、タスクスケジューラのログイン時起動、Codexおよび導入済みClaude Codeの接続設定とHooksを登録します。
 画面ありで（`/qn` 等を付けずに）Install・Upgrade・修復が完了すると、MSIはトレイを自動で起動します（直後の更新確認は1回スキップします）。`/qn` などの無人導入では起動しないため、導入後に手動で起動するか、次回ログインを待ちます。自動起動を止める場合は `msiexec.exe /i "<MSI>" KOTODAMA_START_TRAY=0` と指定し、後で `<インストール先>\bin\Kotodama.Tray.exe` を通常権限で実行します。
+ログイン時の起動は、タスクスケジューラのタスク `Kotodama Tray <利用者のSID>` が行います。止める場合は、タスクスケジューラでこのタスクを「無効」にします。無効の設定は更新後も残ります。0.24.0以前が使っていたHKCU Runの登録は、更新時に削除します。
 Codex用プラグインの配布元は `plugins\kotodama` です。
 設定の読込元は `<インストール先>\config\kotodama.json` だけで、環境変数やユーザープロファイル側の設定は読みません。
 

@@ -2,7 +2,7 @@
 
 Status: Accepted (2026-10-25、ユーザー指示)
 
-同一プロセスでHTTPホストを実行する判断は、[ADR-0004](ADR-0004-tray-server-process.ja.md)により独立プロセスへ変更しました。ユーザー単位MSI・保存先・移行方針は維持します。
+同一プロセスでHTTPホストを実行する判断は、[ADR-0004](ADR-0004-tray-server-process.ja.md)により独立プロセスへ、HKCU Runによるログイン時起動は、[ADR-0005](ADR-0005-logon-task.ja.md)によりタスクスケジューラへ変更しました。ユーザー単位MSI・保存先・移行方針は維持します。
 
 ## Context
 

@@ -38,12 +38,26 @@ public sealed class InstallerDefinitionTests
         document.Descendants(wix + "Package").Single().Attribute("Scope")?.Value.Should().Be("perUser");
         document.Descendants(wix + "ServiceInstall").Should().BeEmpty();
         document.Descendants(wix + "ServiceControl").Should().BeEmpty();
-        var startup = document.Descendants(wix + "RegistryValue")
-            .Single(element => ((string?)element.Attribute("Key"))?.EndsWith(@"CurrentVersion\Run") == true);
-        startup.Attribute("Root")?.Value.Should().Be("HKCU");
-        startup.Attribute("Key")?.Value.Should().EndWith(@"CurrentVersion\Run");
-        startup.Attribute("Value")?.Value.Should().Contain("Kotodama.Tray.exe");
         document.Descendants(wix + "Environment").Single().Attribute("System")?.Value.Should().Be("no");
+    }
+
+    [Fact]
+    public void Package_RegistersLogonStartThroughConfigureInsteadOfRunKey()
+    {
+        var document = XDocument.Load(PackagePath);
+        var wix = XNamespace.Get("http://wixtoolset.org/schemas/v4/wxs");
+        XElement Action(string id) => document.Descendants(wix + "CustomAction")
+            .Single(element => (string?)element.Attribute("Id") == id);
+        XElement Sequence(string id) => document.Descendants(wix + "Custom")
+            .Single(element => (string?)element.Attribute("Action") == id);
+
+        document.Descendants(wix + "RegistryValue").Select(element => (string?)element.Attribute("Key"))
+            .Should().NotContain(key => key!.EndsWith(@"CurrentVersion\Run"));
+        Action("ConfigureClients").Attribute("ExeCommand")?.Value.Should().EndWith("configure all");
+        Action("ConfigureClients").Attribute("Impersonate")?.Value.Should().Be("yes");
+        Sequence("ConfigureClients").Attribute("Condition")?.Value.Should().Be("NOT REMOVE~=\"ALL\"");
+        Action("UnconfigureClients").Attribute("ExeCommand")?.Value.Should().EndWith("unconfigure all");
+        Sequence("UnconfigureClients").Attribute("Condition")?.Value.Should().Contain("NOT UPGRADINGPRODUCTCODE");
     }
 
     [Fact]
