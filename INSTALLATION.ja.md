@@ -30,11 +30,12 @@ SIDは通常ユーザーのPowerShellで `[Security.Principal.WindowsIdentity]::
 次を通常ユーザーのPowerShellで実行します。管理者として起動しません。
 
 ```powershell
-msiexec.exe /i "Kotodama-0.24.0-user-x64.msi" /norestart
+msiexec.exe /i "Kotodama-0.24.1-user-x64.msi" /norestart
 ```
 
-MSIはユーザーのPATH、HKCU Runのログイン時起動、Codexおよび導入済みClaude Codeの接続設定とHooksを登録します。
+MSIはユーザーのPATH、タスクスケジューラのログイン時起動、Codexおよび導入済みClaude Codeの接続設定とHooksを登録します。
 画面ありで（`/qn` 等を付けずに）Install・Upgrade・修復が完了すると、MSIはトレイを自動で起動します（直後の更新確認は1回スキップします）。`/qn` などの無人導入では起動しないため、導入後に手動で起動するか、次回ログインを待ちます。自動起動を止める場合は `msiexec.exe /i "<MSI>" KOTODAMA_START_TRAY=0` と指定し、後で `<インストール先>\bin\Kotodama.Tray.exe` を通常権限で実行します。
+ログイン時の起動は、タスクスケジューラのタスク `Kotodama Tray <利用者のSID>` が行います。止める場合は、タスクスケジューラでこのタスクを「無効」にします。無効の設定は更新後も残ります。0.24.0以前が使っていたHKCU Runの登録は、更新時に削除します。
 Codex用プラグインの配布元は `plugins\kotodama` です。
 設定の読込元は `<インストール先>\config\kotodama.json` だけで、環境変数やユーザープロファイル側の設定は読みません。
 
@@ -43,7 +44,7 @@ Codex用プラグインの配布元は `plugins\kotodama` です。
 `C:\Kotodama` 以外へ導入する場合は、`INSTALLFOLDER` に絶対パスを指定します。利用者が書き込める場所を指定してください。
 
 ```powershell
-msiexec.exe /i "Kotodama-0.24.0-user-x64.msi" INSTALLFOLDER="E:\Kotodama\" /norestart
+msiexec.exe /i "Kotodama-0.24.1-user-x64.msi" INSTALLFOLDER="E:\Kotodama\" /norestart
 ```
 
 MSIはインストール先を `HKCU\Software\Akatsukisoft\Kotodama` に記録します。`InstallDirectory` はアプリが設定ファイルを探すための値で、アンインストールで削除します。`LastInstallDirectory` は削除せず、`INSTALLFOLDER` を指定しない次回の導入・更新（自動更新を含む）で同じ場所を使います。
@@ -51,7 +52,7 @@ MSIはインストール先を `HKCU\Software\Akatsukisoft\Kotodama` に記録�
 システムドライブ（通常は `C:`）以外へ導入した場合、画面ありで更新・修復すると、Windows Installerがファイルごとにエラー1926（`Config.Msi` のセキュリティを設定できない）を出します。このためMSIは、画面ありの更新・修復を始める前に1回だけ案内を表示し、何も変更せずに中止します。手動で更新するときは `/passive` を付けて実行し、終わったら `<インストール先>\bin\Kotodama.Tray.exe` を起動します。起動時の自動更新は `/qn` で動くため、この中止の対象外です。
 
 ```powershell
-msiexec.exe /i "Kotodama-0.24.0-user-x64.msi" /passive /norestart
+msiexec.exe /i "Kotodama-0.24.1-user-x64.msi" /passive /norestart
 ```
 
 中止せずに画面ありで続ける場合は `KOTODAMA_ALLOW_INTERACTIVE_UPDATE=1` を指定します（エラー1926の画面はファイルごとに出ます）。アンインストールは中止の対象外です。

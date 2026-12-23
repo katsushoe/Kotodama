@@ -32,6 +32,7 @@ function Get-HealthVersion {
 }
 function Get-Products { @((New-Object -ComObject WindowsInstaller.Installer).RelatedProducts($upgradeCode)) }
 function Get-RunEntry { (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).Kotodama }
+function Get-LogonTask { Get-ScheduledTask -TaskName "Kotodama Tray $sid" -ErrorAction SilentlyContinue }
 function Get-MsiVersion([string]$Path) {
     $installer = New-Object -ComObject WindowsInstaller.Installer
     $database = $installer.OpenDatabase($Path, 0)
@@ -73,7 +74,17 @@ try {
     Assert-Step 'file-version' ((Get-Item $tray).VersionInfo.FileVersion -like "$version*") (Get-Item $tray).VersionInfo.FileVersion
     Assert-Step 'tray-auto-started' (Wait-Until { (Get-HealthVersion) -like "$version*" } 180) (Get-HealthVersion)
     Assert-Step 'single-tray' (@(Get-Process Kotodama.Tray -ErrorAction SilentlyContinue).Count -eq 1)
-    Assert-Step 'logon-start-registered' ([bool](Get-RunEntry)) (Get-RunEntry)
+    $task = Get-LogonTask
+    Assert-Step 'logon-start-registered' ($task -and $task.State -ne 'Disabled' -and $task.Actions[0].Execute -eq $tray) "$($task.Actions[0].Execute)"
+    Assert-Step 'logon-trigger' ($task.Triggers[0].CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' -and $task.Triggers[0].Enabled)
+    Assert-Step 'run-entry-absent' (-not (Get-RunEntry)) (Get-RunEntry)
+    Assert-Step 'user-path-registered' ([Environment]::GetEnvironmentVariable('Path', 'User') -like "*$(Join-Path $root 'bin')*")
+    # サインインの代わりにタスクを実行し、タスクからトレイとサーバーが起動することを確かめる。
+    $null = Start-Process $tray -ArgumentList '--stop' -Wait
+    Assert-Step 'tray-stopped' (@(Get-Process Kotodama.Tray -ErrorAction SilentlyContinue).Count -eq 0)
+    $task | Start-ScheduledTask
+    Assert-Step 'task-starts-tray' (Wait-Until { (Get-HealthVersion) -like "$version*" } 180) (Get-HealthVersion)
+    Assert-Step 'task-keeps-running' ([string](Get-LogonTask).State -eq 'Running') ([string](Get-LogonTask).State)
     if (Test-Path $previousMsi) {
         Assert-Step 'edited-config-kept' ([IO.File]::ReadAllText($config) -match '"dreamIntervalSeconds": 3601')
     }
@@ -82,7 +93,7 @@ try {
     Assert-Step 'product-removed' ((Get-Products).Count -eq 0)
     Assert-Step 'processes-stopped' (Wait-Until { @(Get-Process Kotodama, Kotodama.Tray -ErrorAction SilentlyContinue).Count -eq 0 } 60)
     Assert-Step 'program-removed' (-not (Test-Path $tray))
-    Assert-Step 'logon-start-removed' (-not (Get-RunEntry))
+    Assert-Step 'logon-start-removed' (-not (Get-LogonTask))
     Assert-Step 'config-and-database-kept' ((Test-Path $config) -and (Test-Path (Join-Path $root 'data\kotodama.db')))
 }
 catch { $failure = $_.Exception.Message }
