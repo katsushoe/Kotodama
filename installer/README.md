@@ -10,7 +10,7 @@ $publishDir = (Resolve-Path artifacts/publish/user-win-x64).Path
 
 The per-user MSI installs to `C:\Kotodama` (or the `INSTALLFOLDER` passed to msiexec, recorded under `HKCU\Software\Akatsukisoft\Kotodama`), registers a Task Scheduler logon task for the tray application,
 and updates the user's PATH and AI client registrations. It does not register a Windows service.
-After an interactive (non-`/qn`) install, upgrade or repair it starts the tray from the client UI sequence (skipping the immediate update check); pass `KOTODAMA_START_TRAY=0` to suppress this. Silent installs do not start it, because the execute sequence runs in the Windows Installer service where the tray cannot reach the user's desktop.
+After an interactive install (without `/passive` or `/qn`), upgrade or repair it starts the tray from the client UI sequence (skipping the immediate update check); pass `KOTODAMA_START_TRAY=0` to suppress this. `/passive` and `/qn` installs do not start it: they skip the UI sequence, and the execute sequence runs in the Windows Installer service where the tray cannot reach the user's desktop.
 The tray's startup updater passes `KOTODAMA_START_TRAY=0` because it restarts the tray itself.
 The canonical `config\kotodama.json` is created only when absent and preserved during upgrades and uninstall.
 Initial folder permission provisioning and migration from the legacy per-machine MSI require
