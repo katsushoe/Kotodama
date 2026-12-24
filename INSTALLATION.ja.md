@@ -47,7 +47,7 @@ Codex用プラグインの配布元は `plugins\kotodama` です。
 msiexec.exe /i "Kotodama-0.24.2-user-x64.msi" INSTALLFOLDER="E:\Kotodama\" /norestart
 ```
 
-MSIはインストール先を `HKCU\Software\Akatsukisoft\Kotodama` に記録します。`InstallDirectory` はアプリが設定ファイルを探すための値で、アンインストールで削除します。`LastInstallDirectory` は削除せず、`INSTALLFOLDER` を指定しない次回の導入・更新（自動更新を含む）で同じ場所を使います。
+MSIはインストール先を `HKCU\Software\Akatsukisoft\Kotodama` に記録します。`InstallDirectory` はアプリが設定ファイルを探すための値で、アンインストールで削除します。この値がないときの探し方は[CONFIG.ja.md](CONFIG.ja.md)にあります。`LastInstallDirectory` は削除せず、`INSTALLFOLDER` を指定しない次回の導入・更新（自動更新を含む）で同じ場所を使います。
 
 システムドライブ（通常は `C:`）以外へ導入した場合、画面ありで更新・修復すると、Windows Installerがファイルごとにエラー1926（`Config.Msi` のセキュリティを設定できない）を出します。このためMSIは、画面ありの更新・修復を始める前に1回だけ案内を表示し、何も変更せずに中止します。手動で更新するときは `/passive` を付けて実行し、終わったら `<インストール先>\bin\Kotodama.Tray.exe` を起動します。起動時の自動更新は `/qn` で動くため、この中止の対象外です。
 

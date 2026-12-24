@@ -2,7 +2,7 @@
 
 [English](CONFIG.md) | [日本語](CONFIG.ja.md)
 
-Kotodama reads only `<install directory>\config\kotodama.json`. The install directory is the `InstallDirectory` value that the MSI records under `HKCU\Software\Akatsukisoft\Kotodama`; without that value (not installed, or 0.23.1 and earlier) it is `C:\Kotodama`. Startup fails if this required file is missing, invalid JSON, or contains invalid settings. Environment variables, the working directory, and adjacent files do not override it. MSI installs the initial file and preserves user changes during upgrade and uninstall.
+Kotodama reads only `<install directory>\config\kotodama.json`. The install directory is the `InstallDirectory` value that the MSI records under `HKCU\Software\Akatsukisoft\Kotodama`; without that value (for example, when Windows signs the user in with a temporary profile) it is `<folder>` if the running program is in `<folder>\bin` and `<folder>\config\kotodama.json` exists, and otherwise `C:\Kotodama`. Startup fails if this required file is missing, invalid JSON, or contains invalid settings. Environment variables, the working directory, and files in the same folder as the executable do not override it. MSI installs the initial file and preserves user changes during upgrade and uninstall.
 
 ## Settings
 

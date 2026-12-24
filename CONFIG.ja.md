@@ -2,7 +2,7 @@
 
 [English](CONFIG.md) | [日本語](CONFIG.ja.md)
 
-Kotodama本体の設定ファイルは `<インストール先>\config\kotodama.json` だけです。インストール先はMSIが `HKCU\Software\Akatsukisoft\Kotodama` の `InstallDirectory` に記録した場所で、記録がない場合（未インストールや0.23.1以前）は `C:\Kotodama` です。起動時に必須で読み込みます。ファイルがない、JSONが不正、値が無効な場合は起動に失敗します。環境変数、カレントディレクトリ、実行ファイル隣接の設定ファイルによる上書きや探索は行いません。
+Kotodama本体の設定ファイルは `<インストール先>\config\kotodama.json` だけです。インストール先はMSIが `HKCU\Software\Akatsukisoft\Kotodama` の `InstallDirectory` に記録した場所で、記録がない場合（Windowsが一時プロファイルでサインインさせたときなど）は、実行中のプログラムが `<フォルダー>\bin` にあり、`<フォルダー>\config\kotodama.json` があればその `<フォルダー>`、なければ `C:\Kotodama` です。起動時に必須で読み込みます。ファイルがない、JSONが不正、値が無効な場合は起動に失敗します。環境変数、カレントディレクトリ、実行ファイルと同じフォルダーの設定ファイルによる上書きや探索は行いません。
 
 MSIは設定ファイルの初期版をインストールします。アップグレード時は利用者が編集したファイルを上書きせず、アンインストール後も保持します。
 
