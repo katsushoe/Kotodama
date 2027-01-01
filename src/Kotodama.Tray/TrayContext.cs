@@ -18,6 +18,7 @@ internal sealed partial class TrayContext : ApplicationContext
     private bool _refreshing;
     private bool _polling;
     private int _statusRevision;
+    private int _healthFailures;
     private bool _started;
     private bool _shutdownRequested;
     private bool _disposed;
@@ -25,6 +26,9 @@ internal sealed partial class TrayContext : ApplicationContext
 
     /// <summary>MCPサーバー状態を読み直してランプへ反映する既定の間隔です。</summary>
     internal static readonly TimeSpan DefaultStatusPollInterval = TimeSpan.FromSeconds(15);
+
+    /// <summary>「応答なし」と表示するまでに必要な、連続した無応答の回数です。</summary>
+    private const int NotRespondingThreshold = 2;
 
     internal TrayContext(KotodamaSettings settings, ILogger logger, bool skipStartupUpdate,
         ServerController? controller = null, TimeSpan? statusPollInterval = null)
@@ -109,8 +113,15 @@ internal sealed partial class TrayContext : ApplicationContext
         try
         {
             var status = await _controller.GetStatusAsync(_lifetime.Token);
+            var discarded = _closing || _changingServer || revision != _statusRevision;
+            if (!discarded && !ConfirmStatus(status))
+            {
+                _logger.LogInformation("[Tray] Health did not respond; keeping {State} until the next periodic check.",
+                    Describe(_serverStatus));
+                return;
+            }
             if (status == _serverStatus) return;
-            if (_closing || _changingServer || revision != _statusRevision)
+            if (discarded)
             {
                 // 表示が古いまま残る原因を調べられるよう、変化を検出したのに反映しなかったことを残します。
                 _logger.LogInformation("[Tray] Periodic status check found {State}, but discarded it (closing: {Closing}, changing: {Changing}, superseded: {Superseded}).",
@@ -125,6 +136,15 @@ internal sealed partial class TrayContext : ApplicationContext
         finally { _polling = false; }
     }
 
+    /// <summary>
+    /// 読み直した状態を表示してよいかを返します。PCの混雑による一時的な遅れを障害と表示しないよう、無応答だけは連続した回数で確定します。
+    /// </summary>
+    private bool ConfirmStatus(ServerStatus status)
+    {
+        _healthFailures = status.State == ServerState.NotResponding ? _healthFailures + 1 : 0;
+        return status.State != ServerState.NotResponding || _healthFailures >= NotRespondingThreshold;
+    }
+
     private async Task RefreshStatusAsync(bool notify)
     {
         if (_closing || _changingServer || _refreshing) return;
@@ -133,8 +153,14 @@ internal sealed partial class TrayContext : ApplicationContext
         UpdateServerCommands();
         try
         {
-            var status = await _controller.GetStatusAsync(_lifetime.Token);
-            if (_closing || _changingServer) return;
+            ServerStatus status;
+            do
+            {
+                // 利用者が結果を待っているため、無応答なら次の定期確認を待たずに続けて確かめます。
+                status = await _controller.GetStatusAsync(_lifetime.Token);
+                if (_closing || _changingServer) return;
+            }
+            while (!ConfirmStatus(status));
             SetStatus(status, notify ? "check" : "menu");
             if (notify) Notify(StatusText(status), status.State == ServerState.Running);
         }
@@ -241,6 +267,11 @@ internal sealed partial class TrayContext : ApplicationContext
             await EnsureServerStoppedAsync("exit");
             ExitThread();
         }
+        catch (Exception exception) when (_disposed)
+        {
+            // 停止を待つ間にトレイ自体が破棄された場合は、破棄済みのアイコンやメニューに触れません。
+            _logger.LogInformation(exception, "[Tray] The tray was disposed before the exit completed.");
+        }
         catch (Exception exception)
         {
             _logger.LogError(exception, "[Tray] Exit failed.");
@@ -279,6 +310,7 @@ internal sealed partial class TrayContext : ApplicationContext
             _logger.LogInformation("[Tray] Status changed from {Previous} to {Current} ({Source}).",
                 Describe(_serverStatus), Describe(status), source);
         _serverStatus = status;
+        if (status.State != ServerState.NotResponding) _healthFailures = 0;
         _status.Text = StatusText(status);
         _status.Image = _serverMenu.Image = _led.For(status.State);
         _icon.Icon = _statusIcons.For(status.State);

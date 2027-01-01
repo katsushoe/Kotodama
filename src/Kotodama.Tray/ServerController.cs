@@ -12,7 +12,7 @@ internal sealed class ServerController : IDisposable
 {
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
-    private readonly string _configPath;
+    private readonly Func<Uri> _resolveHealthUri;
     private readonly ILogger _logger;
     private readonly IServerProcessControl _process;
     private readonly TimeSpan _startTimeout;
@@ -22,9 +22,10 @@ internal sealed class ServerController : IDisposable
 
     internal ServerController(string serverPath, string configPath, ILogger logger,
         HttpClient? http = null, IServerProcessControl? process = null,
-        TimeSpan? startTimeout = null, TimeSpan? pollInterval = null, TimeSpan? stopTimeout = null)
+        TimeSpan? startTimeout = null, TimeSpan? pollInterval = null, TimeSpan? stopTimeout = null,
+        Func<Uri>? resolveHealthUri = null)
     {
-        _configPath = configPath;
+        _resolveHealthUri = resolveHealthUri ?? (() => ResolveHealthUri(configPath, logger));
         _logger = logger;
         _ownsHttp = http is null;
         _http = http ?? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false });
@@ -75,11 +76,13 @@ internal sealed class ServerController : IDisposable
 
     internal async Task<ServerStatus> GetStatusAsync(CancellationToken cancellationToken = default)
     {
+        // 設定ファイルの読み込みはディスクの混雑で遅れることがあるため、UIスレッドで待たず、Healthの制限時間にも含めません。
+        var healthUri = await Task.Run(_resolveHealthUri, cancellationToken);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(2));
         try
         {
-            using var response = await _http.GetAsync(ResolveHealthUri(_configPath, _logger), timeout.Token);
+            using var response = await _http.GetAsync(healthUri, timeout.Token);
             return ClassifyHealth((int)response.StatusCode,
                 await response.Content.ReadAsStringAsync(timeout.Token));
         }
